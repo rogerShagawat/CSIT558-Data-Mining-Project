@@ -10,7 +10,7 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 
 | Rubric Component | Points | Status | Current Coverage |
 | :--- | :---: | :--- | :--- |
-| **Task 1:** Problem formulation, data understanding, and preparation | 4 | Partial | Dataset description, EDA + 4 visualizations, and cleaning done; modeling feature prep & consulting context paragraph remaining |
+| **Task 1:** Problem formulation, data understanding, and preparation | 4 | Complete (Pending Run) | Problem context, dataset description, EDA + 4 visualizations, cleaning, and Section 5 feature prep added (run locally to populate Section 5 outputs) |
 | **Task 2:** Frequent pattern and association rule mining | 6 | Remaining | Not started (`mlxtend` not yet added) |
 | **Task 3:** Classification | 9 | Remaining | Not started |
 | **Task 4:** Cluster analysis | 9 | Remaining | Not started |
@@ -34,14 +34,15 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 ## Task 1: Problem Formulation, Data Understanding, and Preparation (4 Points)
 
 - [x] **Three research questions defined:** Formulated in [research-questions.md](./research-questions.md), [README.md](./README.md), and Cell 0 of [Programming Project.ipynb](./Programming%20Project.ipynb).
-- [ ] **Business / clinical problem formulation:** Add a brief consulting-context narrative in the notebook tying the 3 research questions to reducing preventable `<30`-day hospital readmissions.
+- [x] **Business / clinical problem formulation:** Consulting-context narrative added in Cell 0 of [Programming Project.ipynb](./Programming%20Project.ipynb) tying the 3 research questions to reducing preventable `<30`-day hospital readmissions.
 - [x] **Describe the dataset:** Size (`101,766` × `50`, `71,518` unique patients), attributes & types (`schema_audit`), class distribution (`NO` `53.91%`, `>30` `34.93%`, `<30` `11.16%`), and source (Cerner Health Facts / Strack et al., 2014) completed in Section 2.
 - [x] **Exploratory data analysis (EDA):** Numeric & categorical summary stats, distributions, correlations (`Pearson`, `Spearman`, `Chi-square`/`Cramér's V`, `mutual_info_classif`), and **4 meaningful visualizations** with interpretations completed in Section 3.
 - [x] **Clean the data with justifications:** Missingness flags (`df_missing_flags`), placeholder/drop/imputation decisions (`df_clean`: `101,742` × `48`), patient deduplication & expired/hospice flags (`df_clean_patient_dedup`: `69,962` × `48`), and outlier audit/winsorization (`df_clean_robust`) completed in Section 4.
-- [ ] **Prepare features for mining & modeling:** *(Partial — `RobustScaler` & exploratory `OrdinalEncoder` implemented)* Still remaining:
-  - [ ] Group ICD-9 `diag_1` codes into clinical categories (needed for RQ2, Task 2, and Task 3).
-  - [ ] Engineer/encode features for classification & clustering (`OneHotEncoder` / `OrdinalEncoder`, target encoding, and RQ3 `"Unknown"` vs. mode/complete-case dataset variants).
-  - [ ] Discretize/bin continuous and count variables into categorical items for Task 2 pattern mining.
+- [x] **Prepare features for mining & modeling:** Completed in Section 5 (execute locally to populate outputs):
+  - [x] Group ICD-9 `diag_1`, `diag_2`, and `diag_3` codes into the 9 Strack et al. (2014) clinical categories plus 4 coarse `250.xx` diabetes complication subtypes and 5th-digit control/type flags.
+  - [x] Engineer/encode features for classification & clustering (`readmitted_binary`, `age_midpoint`, RQ1 composites, medication summaries, unfitted `ColumnTransformer` blueprints, `X_cluster_scaled`, and RQ3 `df_rq3_unknown` variant).
+  - [x] Discretize/bin continuous and count variables into categorical items (`df_pattern_items`) for Task 2 pattern mining.
+  - [x] Run feature relevance & zero-variance audit (`VarianceThreshold` + `mutual_info_classif`).
 
 ---
 
@@ -109,8 +110,8 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
   - [x] Unclipped utilization counts (`number_inpatient`, `number_emergency`, `number_outpatient`) and current-stay counts (`time_in_hospital`, `num_lab_procedures`, `num_procedures`, `num_medications`) preserved in `df_clean` alongside scaled `df_clean_robust`.
   - [ ] Compare predictive power, association rules, and feature importances between prior-visit vs. current-stay features in Tasks 2–3 & synthesize in Task 5.
 - **RQ2 — Clinical diagnosis & patient demographics:**
-  - [x] `age` brackets, string-formatted `diag_1` (21 missing entries cleaned), and `11.16%` `<30` encounter baseline preserved in `df_clean`.
-  - [ ] Group `diag_1` ICD-9 codes into clinical chapters, quantify `<30` readmission rates vs. the `11.2%` baseline across `age` × diagnosis groups, and validate in Tasks 2–5.
+  - [x] `age` brackets, string-formatted `diag_1`–`diag_3` (21 missing `diag_1` entries cleaned), `11.16%` `<30` baseline, and ICD-9 clinical groupings + 4 coarse `250.xx` diabetes subtypes prepared in Section 5.
+  - [ ] Quantify `<30` readmission rates vs. the `11.2%` baseline across `age` × diagnosis groups & diabetes subtypes, and validate in Tasks 2–5.
 - **RQ3 — Systematic missingness & `"Unknown"` imputation impact:**
   - [x] Standardized missingness (`df_raw_std`) and binary indicator flags (`df_missing_flags` across all 9 incomplete columns, covering `race`, `payer_code`, `medical_specialty`, `A1Cresult`, `max_glu_serum`, `weight`, `diag_1`–`3`) preserved.
   - [ ] Test whether missingness is systematic vs. random (MCAR/MAR/MNAR checks) and compare `"Unknown"`-imputed vs. non-`"Unknown"` pipelines in Task 3 classification and Task 4 clustering.
