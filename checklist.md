@@ -39,7 +39,7 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 - [x] **Exploratory data analysis (EDA):** Numeric & categorical summary stats, distributions, correlations (`Pearson`, `Spearman`, `Chi-square`/`Cramér's V`, `mutual_info_classif`), and **4 meaningful visualizations** with interpretations completed in Section 3.
 - [x] **Clean the data with justifications:** Missingness flags (`df_missing_flags`), placeholder/drop/imputation decisions (`df_clean`: `101,742` × `48`), patient deduplication & expired/hospice flags (`df_clean_patient_dedup`: `69,962` × `48`), and outlier audit/winsorization (`df_clean_robust`) completed in Section 4.
 - [x] **Prepare features for mining & modeling:** Completed in Section 5 (execute locally to populate outputs):
-  - [x] Group ICD-9 `diag_1`, `diag_2`, and `diag_3` codes into the 9 Strack et al. (2014) clinical categories plus 4 coarse `250.xx` diabetes complication subtypes and 5th-digit control/type flags.
+  - [x] Group ICD-9 `diag_1`, `diag_2`, and `diag_3` codes into the 9 Strack et al. (2014) clinical categories (`No_Secondary_Diag` for `"Missing"` `diag_2`/`diag_3`) plus 5 coarse `250*` diabetes subtypes (including `Diabetes_Unspecified_3Digit`) and 5th-digit control/type flags.
   - [x] Engineer/encode features for classification & clustering (`readmitted_binary`, `age_midpoint`, RQ1 composites, medication summaries, unfitted `ColumnTransformer` blueprints, `X_cluster_scaled`, and RQ3 `df_rq3_unknown` variant).
   - [x] Discretize/bin continuous and count variables into categorical items (`df_pattern_items`) for Task 2 pattern mining.
   - [x] Run feature relevance & zero-variance audit (`VarianceThreshold` + `mutual_info_classif`).
@@ -110,7 +110,7 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
   - [x] Unclipped utilization counts (`number_inpatient`, `number_emergency`, `number_outpatient`) and current-stay counts (`time_in_hospital`, `num_lab_procedures`, `num_procedures`, `num_medications`) preserved in `df_clean` alongside scaled `df_clean_robust`.
   - [ ] Compare predictive power, association rules, and feature importances between prior-visit vs. current-stay features in Tasks 2–3 & synthesize in Task 5.
 - **RQ2 — Clinical diagnosis & patient demographics:**
-  - [x] `age` brackets, string-formatted `diag_1`–`diag_3` (21 missing `diag_1` entries cleaned), `11.16%` `<30` baseline, and ICD-9 clinical groupings + 4 coarse `250.xx` diabetes subtypes prepared in Section 5.
+  - [x] `age` brackets, string-formatted `diag_1`–`diag_3` (21 missing `diag_1` dropped; `diag_2`/`diag_3` missing marked `"Missing"` -> `"No_Secondary_Diag"`), `11.16%` `<30` baseline, and ICD-9 clinical groupings + 5 coarse `250*` diabetes subtypes prepared in Section 5.
   - [ ] Quantify `<30` readmission rates vs. the `11.2%` baseline across `age` × diagnosis groups & diabetes subtypes, and validate in Tasks 2–5.
 - **RQ3 — Systematic missingness & `"Unknown"` imputation impact:**
   - [x] Standardized missingness (`df_raw_std`) and binary indicator flags (`df_missing_flags` across all 9 incomplete columns, covering `race`, `payer_code`, `medical_specialty`, `A1Cresult`, `max_glu_serum`, `weight`, `diag_1`–`3`) preserved.
