@@ -12,7 +12,7 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 | :--- | :---: | :--- | :--- |
 | **Task 1:** Problem formulation, data understanding, and preparation | 4 | Complete | Problem context, dataset description, EDA + 4 visualizations, cleaning, and Section 5 feature prep executed & verified |
 | **Task 2:** Frequent pattern and association rule mining | 6 | Complete | All Task 2 steps (`df_tx_bool`, `apriori` across 6 support thresholds + discussion + RQ synthesis, `association_rules` across 5 confidence thresholds, top-10 interpretation, misleading low-lift rule, and decision support) executed & verified |
-| **Task 3:** Classification | 9 | Remaining | Not started |
+| **Task 3:** Classification | 9 | In Progress | Step 1 (70/15/15 stratified split & validation strategy comparison in Section 7.1–7.2, pending local run); classifiers, tuning & evaluation remaining |
 | **Task 4:** Cluster analysis | 9 | Remaining | Not started |
 | **Task 5:** Integrated insights and conclusions | 4 | Remaining | Not started |
 | **Report quality and code quality** *(organization, clarity, reproducibility)* | 4 | Partial | Notebook sections 1–4 executed, `README.md` & `requirements.txt` ready; full clean run + 8–12 page PDF report remaining |
@@ -58,7 +58,7 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 
 ## Task 3: Classification (9 Points)
 
-- [ ] **Stratified train/test split & validation strategy:** Define stratified splitting (accounting for `patient_nbr` deduplication/grouping to prevent leakage) and cross-validation strategy.
+- [x] **Stratified train/test split & validation strategy:** Implemented 70/15/15 stratified Train/Validation/Test split (`df_clean_patient_dedup`, stratified on 3-class `readmitted`) and benchmarked 6 validation strategies (`Holdout`, `StratifiedKFold` `k=5/10`, `RepeatedStratifiedKFold`, `StratifiedShuffleSplit`, `StratifiedGroupKFold`) selecting 5-fold `StratifiedKFold` in Section 7.1–7.2 (run locally to populate outputs).
 - [ ] **Build & compare ≥3 classifiers:** Train Decision Tree, Naïve Bayes, and k-Nearest Neighbors (plus any additional baseline/ensemble models).
 - [ ] **Hyperparameter tuning:** Systematically tune ≥2 hyperparameters per applicable model (e.g., `GridSearchCV` / `RandomizedSearchCV` with CV).
 - [ ] **Model evaluation & class imbalance handling:** Report confusion matrix, accuracy, precision, recall, and F1-score for every model; explain imbalance handling and why accuracy alone is insufficient (`11.16%` `<30` minority rate).
