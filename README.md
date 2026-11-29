@@ -92,6 +92,7 @@ All dependencies are listed in [`requirements.txt`](./requirements.txt):
 | [`Programming Project.ipynb`](./Programming%20Project.ipynb) | Main Jupyter notebook covering dataset loading, description, EDA, cleaning, feature prep, and pattern mining |
 | [`research-questions.md`](./research-questions.md) | Project research questions guiding downstream modeling and analysis |
 | [`checklist.md`](./checklist.md) | Rubric and task progress tracker |
+| [`ai-usage-log.md`](./ai-usage-log.md) | Living AI usage log documenting agentic coding entries, human review, and verified corrections |
 | [`requirements.txt`](./requirements.txt) | Minimum/tested Python package requirements for local execution |
 | [`README.md`](./README.md) | Project overview, research questions, progress summary, and local setup instructions |
 

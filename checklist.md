@@ -17,7 +17,7 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 | **Task 5:** Integrated insights and conclusions | 4 | Remaining | Not started |
 | **Report quality and code quality** *(organization, clarity, reproducibility)* | 4 | Partial | Notebook sections 1–4 executed, `README.md` & `requirements.txt` ready; full clean run + 8–12 page PDF report remaining |
 | **Presentation and Q&A** | 2 | Remaining | 10-minute presentation + slides + 3–5 min Q&A prep remaining |
-| **AI Usage Log** | 2 | Remaining | Formal log (≥5 entries, ≥2 verification/correction examples) remaining |
+| **AI Usage Log** | 2 | In Progress | [`ai-usage-log.md`](./ai-usage-log.md) created (7 entries + 4 verified corrections); continuing to append entries through Tasks 3–5 |
 | **Total** | **40** | **In Progress** | Foundation & Task 1 EDA/cleaning complete |
 
 ---
@@ -100,7 +100,7 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
   - [ ] Limitations & future work
   - [ ] References & Appendix (AI Usage Log + individual contribution statement)
 - [ ] **Presentation & Q&A (2 pts):** Prepare 10-minute team presentation slides (submit before presenting) and prepare for 3–5 minutes of Q&A across all team members.
-- [ ] **AI Usage Log (2 pts):** Document ≥5 meaningful entries (tool, purpose, prompt/summary, verification/modification) and ≥2 specific cases where AI output was checked, corrected, or rejected (confirming no PII was shared).
+- [ ] **AI Usage Log (2 pts):** *(Partial — [`ai-usage-log.md`](./ai-usage-log.md) created with 7 entries, agentic-coding workflow documentation, and 4 verified correction cases; continue appending entries through Tasks 3–5)* Document ≥5 meaningful entries (tool, purpose, prompt/summary, verification/modification) and ≥2 specific cases where AI output was checked, corrected, or rejected (confirming no PII was shared).
 
 ---
 
