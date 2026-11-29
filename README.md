@@ -42,6 +42,7 @@ All dependencies are listed in [`requirements.txt`](./requirements.txt):
 | `scikit-learn` | `>= 1.3.1` | `SimpleImputer`, `OrdinalEncoder`, `RobustScaler`, `mutual_info_classif`, `IsolationForest` |
 | `matplotlib` | `>= 3.8.2` | Multi-panel figure layout and chart rendering |
 | `seaborn` | `>= 0.13.0` | Statistical visualizations (countplots, histograms/KDE, heatmaps) |
+| `mlxtend` | `>= 0.23.0` | Frequent pattern mining (`apriori`, `association_rules`) in Task 2 |
 | `jupyterlab` | `>= 4.0.9` | Local Jupyter runtime (or `notebook >= 7.0.6`) |
 | `ipykernel` | `>= 6.26.0` | Python kernel for Jupyter execution (includes `ipython >= 8.17.2` for `display()`) |
 
@@ -73,8 +74,9 @@ All dependencies are listed in [`requirements.txt`](./requirements.txt):
 
 | File | Description |
 | :--- | :--- |
-| [`Programming Project.ipynb`](./Programming%20Project.ipynb) | Main Jupyter/Databricks notebook covering dataset loading, description, EDA, and justified data cleaning |
+| [`Programming Project.ipynb`](./Programming%20Project.ipynb) | Main Jupyter notebook covering dataset loading, description, EDA, cleaning, feature prep, and mining tasks |
 | [`research-questions.md`](./research-questions.md) | Project research questions guiding downstream modeling and analysis |
+| [`checklist.md`](./checklist.md) | Rubric and task progress tracker |
 | [`requirements.txt`](./requirements.txt) | Minimum/tested Python package requirements for local execution |
 | [`README.md`](./README.md) | Project overview, research questions, and local setup instructions |
 
@@ -87,3 +89,6 @@ All dependencies are listed in [`requirements.txt`](./requirements.txt):
    - `df_clean` (encounter-level cleaned dataset preserving the `~11.2%` baseline, clean `diag_1`, and unclipped utilization counts for RQ1/RQ2)
    - `df_clean_patient_dedup` (first encounter per `patient_nbr`, excluding expired/hospice discharges)
    - `df_clean_robust` (99th-percentile upper winsorization + `RobustScaler`)
+5. **Feature Preparation & Engineering (Task 1):** Adds Strack et al. (2014) 9-group ICD-9 categories + 5 coarse `250*` diabetes subtypes across `diag_1`–`diag_3`, engineered utilization/regimen features, leakage-safe `ColumnTransformer` blueprints, `X_cluster_scaled`, `df_rq3_unknown`, and discretized `df_pattern_items`.
+6. **Frequent Pattern & Association Rule Mining (Task 2 — In Progress):**
+   - **6.1 Transaction-Style Representation:** Builds the patient-level boolean basket matrix `df_tx_bool` (`pd.get_dummies(..., dtype=bool)`) with presence-only pruning ready for Apriori.

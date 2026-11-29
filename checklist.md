@@ -10,8 +10,8 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 
 | Rubric Component | Points | Status | Current Coverage |
 | :--- | :---: | :--- | :--- |
-| **Task 1:** Problem formulation, data understanding, and preparation | 4 | Complete (Pending Run) | Problem context, dataset description, EDA + 4 visualizations, cleaning, and Section 5 feature prep added (run locally to populate Section 5 outputs) |
-| **Task 2:** Frequent pattern and association rule mining | 6 | Remaining | Not started (`mlxtend` not yet added) |
+| **Task 1:** Problem formulation, data understanding, and preparation | 4 | Complete | Problem context, dataset description, EDA + 4 visualizations, cleaning, and Section 5 feature prep executed & verified |
+| **Task 2:** Frequent pattern and association rule mining | 6 | Complete | All Task 2 steps (`df_tx_bool`, `apriori` across 6 support thresholds + discussion + RQ synthesis, `association_rules` across 5 confidence thresholds, top-10 interpretation, misleading low-lift rule, and decision support) executed & verified |
 | **Task 3:** Classification | 9 | Remaining | Not started |
 | **Task 4:** Cluster analysis | 9 | Remaining | Not started |
 | **Task 5:** Integrated insights and conclusions | 4 | Remaining | Not started |
@@ -26,8 +26,8 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 
 - [x] **Dataset selection criteria verified:** UCI ID `296` (*Diabetes 130-US Hospitals for Years 1999–2008*) has `101,766` records (≥5,000), `50` attributes (≥10), mixed numeric & categorical features, missing/noisy values, clear target (`readmitted`), public academic access, and anonymized IDs (no PII).
 - [x] **Core Python environment & documentation:** Python `3.10.4`, `pandas`, `numpy`, `scipy`, `scikit-learn`, `matplotlib`, `seaborn`, `ucimlrepo`, `jupyterlab`, and `ipykernel` documented in [README.md](./README.md) and [requirements.txt](./requirements.txt).
-- [ ] **Add `mlxtend`:** Install/import `mlxtend` for Apriori and association rules (Task 2) and add it to [requirements.txt](./requirements.txt) and [README.md](./README.md).
-- [ ] **Consistent random seed:** *(Partial)* `random_state=42` is set in `mutual_info_classif` and `IsolationForest`; apply a consistent global seed across all upcoming Tasks 2–4 splits, tuning, and clustering.
+- [x] **Add `mlxtend`:** `mlxtend 0.23.4` installed locally and documented in [requirements.txt](./requirements.txt) and [README.md](./README.md).
+- [ ] **Consistent random seed:** *(Partial)* `RANDOM_STATE = 42` defined in Section 6.1 and `random_state=42` used in Section 3/4/5; apply `RANDOM_STATE` across all upcoming Tasks 2–4 splits, tuning, and clustering.
 
 ---
 
@@ -48,11 +48,11 @@ High-level progress audit comparing [CSIT 558 Programming Project Fall 2026.pdf]
 
 ## Task 2: Frequent Pattern and Association Rule Mining (6 Points)
 
-- [ ] **Transaction-style representation:** Transform discretized clinical/demographic/utilization features into a one-hot boolean transaction matrix.
-- [ ] **Apriori with ≥3 minimum support thresholds:** Run `apriori` across at least 3 `min_support` values, report frequent itemset counts for each, and discuss threshold effects.
-- [ ] **Association rules across ≥2 minimum confidence thresholds:** Evaluate rules using `support`, `confidence`, and `lift` across at least 2 `min_confidence` settings.
-- [ ] **Top 10 rules & critical interpretation:** Present the top 10 rules, interpret at least 5 in plain language, and identify + explain at least 1 high-confidence but misleading/uninteresting rule (e.g., low lift).
-- [ ] **Decision support:** Discuss how discovered patterns inform clinical readmission interventions.
+- [x] **Transaction-style representation:** Built patient-level boolean basket matrix `df_tx_bool` (`df_clean_patient_dedup` cohort, `pd.get_dummies(..., dtype=bool)` with dominant negative/unmeasured presence-only pruning) in Section 6.1.
+- [x] **Apriori with ≥3 minimum support thresholds:** Executed `apriori` across 6 `min_support` values (`[0.40, 0.30, 0.20, 0.10, 0.05, 0.03]`), reported itemset counts (`144` to `28,686`), and discussed threshold effects in Section 6.2.
+- [x] **Association rules across ≥2 minimum confidence thresholds:** Generated rules from `frequent_itemsets_by_support[0.03]` across 5 `min_confidence` thresholds (`[0.10, 0.50, 0.65, 0.80, 0.90]`) evaluating `support`, `confidence`, and `lift` (plus `readmitted=*` consequent lift view at `0.10`) in Section 6.3.
+- [x] **Top 10 rules & critical interpretation:** Presented the top 10 rules by lift (`min_confidence = 0.65`), interpreted 6+ clinical & readmission rules in plain language, and analyzed high-confidence/low-lift misleading rules (`21,693` rules with `conf >= 0.80` & `lift <= 1.05`, e.g., `emergency_prior_bin=0` at `97.29%` conf, `lift = 1.0494`) in Section 6.4.
+- [x] **Decision support:** Discussed clinical and hospital care-transition interventions (discharge pharmacist review, risk-stratified follow-up, and HbA1c ordering alerts) in Section 6.4.
 
 ---
 
