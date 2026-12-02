@@ -19,7 +19,7 @@ The notebook reads the local copy of the **Diabetes 130-US Hospitals for Years 1
 
 ## Research Questions
 
-The project answers four research questions across [data_mining.ipynb](./data_mining.ipynb) and the final report:
+The project answers four research questions in [data_mining.ipynb](./data_mining.ipynb):
 
 1. **Q1:** Does a patient history of prior hospital visits predict readmission within 30 days better than current stay intensity?
 2. **Q2:** Which age groups and primary diagnosis groups show a 30-day readmission rate above the cleaned `8.98%` overall rate?
@@ -113,7 +113,6 @@ The table below lists each tracked project file and its role.
 | :--- | :--- |
 | [data_mining.ipynb](./data_mining.ipynb) | Final Version 2 notebook containing executed Tasks 1 through 5 |
 | [diabetic_data.csv](./diabetic_data.csv) | Raw Diabetes 130-US Hospitals dataset (`101,766` records, `50` columns) |
-| [Predicting Hospital Readmission for Patients with Diabetes.docx](./Predicting%20Hospital%20Readmission%20for%20Patients%20with%20Diabetes.docx) | Full research paper including Sections 1–7, References, AI Usage Log, and Contributions |
 | [Programming Project.ipynb](./Programming%20Project.ipynb) | Initial Version 1 notebook covering early Tasks 1 and 2 |
 | [requirements.txt](./requirements.txt) | Minimum Python package versions for local installation |
 | [checklist.md](./checklist.md) | Earlier Version 1 rubric and task progress tracker |
