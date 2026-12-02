@@ -1,108 +1,122 @@
 # CSIT558-Data-Mining-Project
 
-Programming Project for **CSIT 558 – Data Mining** at Montclair State University.
+This repository holds the final programming project for **CSIT 558 – Data Mining** at Montclair State University.
+**Authors:** Roger Shagawat and Roxanne Caicedo.
 
-## Project Overview & Dataset
+---
 
-This project explores hospital readmission patterns among diabetic patients using the **Diabetes 130-US Hospitals for Years 1999–2008** dataset from the UCI Machine Learning Repository (ID `296`).
+## Project Overview and Dataset
 
-- **Source:** Cerner **Health Facts** national electronic health record (EHR) warehouse covering 130 U.S. hospitals and integrated delivery networks (1999–2008).
-- **Scale:** `101,766` inpatient encounters across `50` attributes (`2` identifiers, `47` clinical/demographic/medication features, and `1` target variable `readmitted`).
-- **Primary Reference:** Strack, B., DeShazo, J. P., Gennings, C., Olmo, J. L., Ventura, S., Cios, K. J., & Clore, J. N. (2014). *Impact of HbA1c Measurement on Hospital Readmission Rates: Analysis of 70,000 Clinical Database Patient Records*. BioMed Research International, 2014, Article ID 781670. DOI: `10.1155/2014/781670`.
+The team uses data mining methods to study 30-day hospital readmission among patients with diabetes.
+The notebook reads the local copy of the **Diabetes 130-US Hospitals for Years 1999–2008** dataset (`diabetic_data.csv`, UCI ID `296`).
+
+- **Source:** Cerner Health Facts electronic health record database from 130 U.S. hospitals (`1999–2008`).
+- **Raw size:** `101,766` inpatient stay records from `71,518` unique patients across `50` columns (`2` IDs, `47` attributes, `1` target `readmitted`).
+- **Class balance:** `53.91%` of raw records show no readmission (`NO`), `34.93%` show readmission after 30 days (`>30`), and `11.16%` show readmission within 30 days (`<30`).
+- **Primary citations:** Clore et al. (2014), UCI Machine Learning Repository (`10.24432/C5230J`), and Strack et al. (2014), *BioMed Research International*, Article `781670` (`10.1155/2014/781670`).
 
 ---
 
 ## Research Questions
 
-The project investigates three research questions (also tracked in [`research-questions.md`](./research-questions.md)):
+The project answers four research questions across [data_mining.ipynb](./data_mining.ipynb) and the final report:
 
-1. **Prior visit history vs. current hospital stay:** How do prior healthcare utilization counts (`number_inpatient`, `number_emergency`, `number_outpatient`) compare against current-stay resource intensity (`time_in_hospital`, `num_lab_procedures`, `num_procedures`, `num_medications`) in distinguishing `<30`-day readmissions from `>30` and `NO`?
-2. **Clinical diagnosis & patient demographics:** Across age brackets and primary diagnosis groups (`diag_1`, after cleaning its 21 missing entries and grouping ICD-9 codes), which patient groups carry disproportionately high `<30`-day readmission rates relative to the `11.2%` baseline?
-3. **Systematic missingness & modeling impact:** Because missingness ranges from `2.2%` (`race`) to `~40%–49%` (`payer_code`, `medical_specialty`) and `>83%–96%` (`A1Cresult`, `max_glu_serum`, `weight`), is that missingness systematic rather than random—and how could filling missing values with a label like `"Unknown"` create artificial patterns in clustering or classification?
-
----
-
-## What Has Been Built So Far
-
-Progress is tracked in [`checklist.md`](./checklist.md). Two core project tasks are complete and executed in [`Programming Project.ipynb`](./Programming%20Project.ipynb):
-
-- **Task 1 — Problem Formulation, Data Understanding & Preparation (Complete):**
-  - Documented dataset source, size (`101,766 × 50`, `71,518` unique patients), 50-column schema/dtypes, and class distribution (`NO` `53.91%`, `>30` `34.93%`, `<30` `11.16%`).
-  - Completed EDA across numeric/categorical statistics, Pearson/Spearman correlations, Chi-square/Cramér's $V$, `mutual_info_classif`, and **4 visualizations**.
-  - Executed justified cleaning producing `df_raw_std`, `df_missing_flags` (`9` binary missingness indicators), `df_clean` (`101,742 × 48`), `df_clean_patient_dedup` (`69,962 × 48` non-expired unique patients), and `df_clean_robust` (99th-percentile winsorization + `RobustScaler`).
-  - Engineered ICD-9 clinical groupings (`diag_1`–`diag_3` mapped to the 9 Strack et al. groups + `No_Secondary_Diag` and 5 coarse `250*` diabetes subtypes including `Diabetes_Unspecified_3Digit`), RQ1/RQ2/RQ3 features, leakage-safe `ColumnTransformer` blueprints, `X_cluster_scaled` (`69,962 × 37`), `df_rq3_unknown`, and discretized `df_pattern_items`.
-- **Task 2 — Frequent Pattern & Association Rule Mining (Complete):**
-  - Built patient-level boolean basket matrix `df_tx_bool` (`69,962 × 89`, `18.19` avg active items/basket) with presence-only pruning of dominant negative/unmeasured labels.
-  - Ran `mlxtend` `apriori` (`max_len=4`) across **6 `min_support` thresholds** (`0.40` → `0.03`, yielding `144` → `28,686` itemsets), analyzed threshold effects, and inspected all `176` `readmitted=<30` itemsets (`0.03`) in reference to **RQ1–RQ3**.
-  - Generated `association_rules` across **5 `min_confidence` thresholds** (`[0.10, 0.50, 0.65, 0.80, 0.90]`, yielding `280,320` → `11,280` rules), interpreted top clinical and readmission rules, analyzed misleading high-confidence/low-lift rules (`21,693` rules with `conf >= 0.80` & `lift <= 1.05`), outlined hospital care-transition decision support, and cross-checked findings against published literature (Strack et al., 2014; ADA *Standards of Care in Diabetes—2025*).
-- **Remaining Work:** Tasks 3–5 (Classification, Cluster Analysis, Integrated Insights/RQ Answers) plus final deliverables tracked in [`checklist.md`](./checklist.md).
+1. **Q1:** Does a patient history of prior hospital visits predict readmission within 30 days better than current stay intensity?
+2. **Q2:** Which age groups and primary diagnosis groups show a 30-day readmission rate above the cleaned `8.98%` overall rate?
+3. **Q3:** Do patients form natural groups based on hospital stay intensity and visit history, and do readmission rates differ across groups?
+4. **Q4:** Do patients without an inpatient HbA1c test return within 30 days more often than tested patients, and does the test result matter?
 
 ---
 
-## Local Prerequisites & Setup
+## Completed Analysis (`data_mining.ipynb`)
 
-### System Requirements
-- **Python:** `3.10+` (tested on Python `3.10.4`; required for PEP 585 type hints used in the notebook and `scipy>=1.14`)
-- **Package Manager:** `pip`
-- **Internet Access:** Required when running `fetch_ucirepo(id=296)` to download the dataset from the UCI ML Repository
+The team completed Tasks 1 through 5 in [data_mining.ipynb](./data_mining.ipynb) on branch `project_V2`.
 
-### Required Python Packages (Minimum / Tested Versions)
+- **Task 1 — Data Understanding, Cleaning, and Feature Preparation:**
+  - The team inspected numeric distributions, skewness, correlations (`0.23` max for prior inpatient visits), and bias-corrected Cramér's `V` (`0.13` max for discharge disposition).
+  - Eight cleaning steps dropped sparse or constant columns (`weight`, `payer_code`, `examide`, `citoglipton`), relabeled untested labs as `"Not tested"`, and removed `2,422` died or hospice records.
+  - Step 6 kept the first eligible stay per patient (`69,979` unique patients, `46` columns, `8.98%` readmitted within 30 days).
+  - The team grouped over `700` ICD-9 codes into `9` clinical diagnosis categories, summarized `20` non-insulin medications into `2` count attributes, and encoded nominals into `93` modeling features.
+  - Univariate information gain (`0.0110` max) and gain ratio (`0.0082` max) stayed small, so the team retained all features.
+- **Task 2 — Frequent Pattern and Association Rule Mining:**
+  - The team transformed each patient into a transaction basket (`69,979 × 87` boolean items, `18.1` average items per patient) and dropped items present in over `90%` of patients.
+  - Apriori ran across five minimum support thresholds (`30%` down to `3%`), finding `231` to `28,618` frequent itemsets.
+  - Readmission within 30 days appeared only at `5%` support (`18` itemsets) and `3%` support (`123` itemsets).
+  - Rules mined at `10%`, `60%`, and `80%` confidence (`278,764` to `21,710` rules) showed strong care-intensity patterns (top lift `3.32`), while `<30` readmission rules stayed weak (lift `1.11–1.16`).
+- **Task 3 — Classification:**
+  - The team built an `80/20` stratified split (`55,983` training records, `13,996` test records) and tuned three classifiers via 5-fold cross-validation using binary `F1` on the `<30` class.
+  - Test results showed similar `F1` across Decision Tree (`0.209`, recall `0.585`, precision `0.127`), Categorical Naive Bayes (`0.206`, recall `0.561`), and k-NN (`0.201`, recall `0.463`).
+  - Decision Tree feature importance ranked discharge disposition first and showed prior visits (`21.2%`) outranked current-stay attributes (`12.4%`).
+- **Task 4 — Cluster Analysis:**
+  - The team applied a `log1p` transform to visit counts, standardized all `8` stay and visit attributes, and checked clustering tendency (`Hopkins = 0.045`).
+  - On a `10,000`-patient sample (`k = 4`), K-means beat Ward linkage across silhouette (`0.237` vs. `0.128`), Davies-Bouldin (`1.484` vs. `1.807`), and Calinski-Harabasz (`1,738` vs. `1,318`).
+  - Cluster 30-day readmission rates ranged from `7.3%` (short, simple stays) and `9.8%` (intensive stays) to `11.2%` (prior emergency visits) and `15.4%` (prior inpatient visits).
+- **Task 5 — Integrated Insights and Conclusions:**
+  - All tasks converged on prior inpatient visits and discharge disposition as top signals, while low lifts, `F1 ~ 0.21`, and `ARI = 0.0495` showed that inpatient data misses post-discharge drivers.
 
-All dependencies are listed in [`requirements.txt`](./requirements.txt):
+---
 
-| Package | Minimum / Tested Version | Role in Notebook |
+## System Requirements and Installation
+
+### Prerequisites
+
+- **Python:** Version `3.10` or newer.
+- **Package manager:** `pip`.
+- **Dataset file:** Local [diabetic_data.csv](./diabetic_data.csv) in the project root directory.
+
+### Python Packages
+
+The table below lists all required packages from [requirements.txt](./requirements.txt).
+
+| Package | Minimum Version | Role in Notebook |
 | :--- | :--- | :--- |
-| `ucimlrepo` | `>= 0.0.7` | Fetches UCI ML Repository dataset ID `296` |
-| `pandas` | `>= 2.3.3` | Data loading, schema auditing, EDA tables, discretization, and cleaning |
-| `numpy` | `>= 1.26.4` | Numerical operations and missing-value standardization |
-| `scipy` | `>= 1.14.1` | Skewness, kurtosis, Pearson/Spearman tests, Chi-square, Z-score/MAD |
-| `scikit-learn` | `>= 1.3.1` | `SimpleImputer`, `ColumnTransformer`, `OneHotEncoder`, `OrdinalEncoder`, `RobustScaler`, `StandardScaler`, `VarianceThreshold`, `mutual_info_classif`, `IsolationForest` |
-| `matplotlib` | `>= 3.8.2` | Multi-panel figure layout and chart rendering |
-| `seaborn` | `>= 0.13.0` | Statistical visualizations (countplots, histograms/KDE, heatmaps) |
-| `mlxtend` | `>= 0.23.4` | Frequent pattern mining (`apriori`, `association_rules`) in Task 2 |
-| `jupyterlab` | `>= 4.0.9` | Local Jupyter runtime (or `notebook >= 7.0.6`) |
-| `ipykernel` | `>= 6.26.0` | Python kernel for Jupyter execution (includes `ipython >= 8.17.2` for `display()`) |
+| `ucimlrepo` | `>= 0.0.7` | Supports initial Version 1 UCI data download |
+| `pandas` | `>= 2.3.3` | Loads data, cleans tables, and prepares features |
+| `numpy` | `>= 1.26.4` | Computes numerical arrays and log transforms |
+| `scipy` | `>= 1.14.1` | Computes Cramér's `V` and hierarchical linkage |
+| `scikit-learn` | `>= 1.3.1` | Runs scaling, classifiers, clustering, PCA, and metrics |
+| `matplotlib` | `>= 3.8.2` | Draws charts, box plots, and dendrograms |
+| `seaborn` | `>= 0.13.0` | Plots heatmaps and confusion matrices |
+| `mlxtend` | `>= 0.23.4` | Runs Apriori and association rule mining |
+| `imbalanced-learn` | `>= 0.11.0` | Applies training-fold random undersampling for k-NN |
+| `jupyterlab` | `>= 4.0.9` | Runs interactive Jupyter notebooks locally |
+| `ipykernel` | `>= 6.26.0` | Provides the Python kernel for Jupyter execution |
 
-### Installation & Running Locally
+### Local Installation Steps
 
-1. **Create and activate a virtual environment:**
+1. Create a virtual environment in the project root directory.
    ```bash
    python3 -m venv .venv
-   source .venv/bin/activate   # Windows: .venv\Scripts\activate
    ```
-
-2. **Install all prerequisites from `requirements.txt`:**
+2. Activate the virtual environment.
+   ```bash
+   source .venv/bin/activate
+   ```
+3. Upgrade `pip` and install the required packages.
    ```bash
    pip install --upgrade pip
    pip install -r requirements.txt
    ```
-
-3. **Launch JupyterLab and open the notebook:**
+4. Launch JupyterLab and open the main notebook.
    ```bash
-   jupyter lab "Programming Project.ipynb"
+   jupyter lab data_mining.ipynb
    ```
-   *(Alternatively, open [`Programming Project.ipynb`](./Programming%20Project.ipynb) in VS Code or Jupyter Notebook and select the `.venv` Python kernel.)*
+5. Run all cells from top to bottom inside the `.venv` kernel.
 
 ---
 
-## Repository Structure & Notebook Workflow
+## Repository Files
 
-| File | Description |
+The table below lists each tracked project file and its role.
+
+| File | Role |
 | :--- | :--- |
-| [`Programming Project.ipynb`](./Programming%20Project.ipynb) | Main Jupyter notebook covering dataset loading, description, EDA, cleaning, feature prep, and pattern mining |
-| [`research-questions.md`](./research-questions.md) | Project research questions guiding downstream modeling and analysis |
-| [`checklist.md`](./checklist.md) | Rubric and task progress tracker |
-| [`requirements.txt`](./requirements.txt) | Minimum/tested Python package requirements for local execution |
-| [`README.md`](./README.md) | Project overview, research questions, progress summary, and local setup instructions |
-
-### Notebook Sections (`Programming Project.ipynb`)
-1. **Setup & Diagnosis Verification:** Imports libraries, extracts `encounter_id`/`patient_nbr`, standardizes `'?'` and lab `'None'` placeholders into `df_raw_std`, and verifies ICD-9 `250*` diabetes diagnosis presence across `diag_1`–`diag_3`.
-2. **Dataset Description:** Documents source/citation, size & memory footprint, 50-column schema & dtype audit, and `readmitted` class distribution.
-3. **Exploratory Data Analysis (EDA):** Summary statistics (parametric & non-parametric), distributions & missingness audit, correlations & feature-target associations (`Pearson`, `Spearman`, `Chi-square`/`Cramér's V`, `mutual_info_classif`), and four visualizations.
-4. **Data Cleaning (With Justifications):** Produces `df_raw_std`, `df_missing_flags`, `df_clean`, `df_clean_patient_dedup`, and `df_clean_robust`.
-5. **Feature Preparation & Engineering (Task 1):** Adds Strack et al. (2014) 9-group ICD-9 categories + 5 coarse `250*` diabetes subtypes across `diag_1`–`diag_3`, engineered utilization/regimen features, leakage-safe `ColumnTransformer` blueprints, `X_cluster_scaled`, `df_rq3_unknown`, and discretized `df_pattern_items`.
-6. **Frequent Pattern & Association Rule Mining (Task 2):**
-   - **6.1 Transaction-Style Representation:** Builds `df_tx_bool` (`69,962 × 89`) with presence-only pruning.
-   - **6.2 Apriori Across 6 Support Thresholds:** Evaluates `[0.40, 0.30, 0.20, 0.10, 0.05, 0.03]`, discusses threshold effects, and inspects the `176` `readmitted=<30` itemsets in reference to RQ1–RQ3.
-   - **6.3 Association Rules Across 5 Confidence Thresholds:** Generates and evaluates rules across `[0.10, 0.50, 0.65, 0.80, 0.90]` using `support`, `confidence`, and `lift`.
-   - **6.4 Rule Interpretation, Misleading Rules & Decision Support:** Plain-language interpretations of top clinical/readmission rules, high-confidence/low-lift rule analysis, hospital care-transition recommendations, and cited clinical literature cross-check.
+| [data_mining.ipynb](./data_mining.ipynb) | Final Version 2 notebook containing executed Tasks 1 through 5 |
+| [diabetic_data.csv](./diabetic_data.csv) | Raw Diabetes 130-US Hospitals dataset (`101,766` records, `50` columns) |
+| [Predicting Hospital Readmission for Patients with Diabetes.docx](./Predicting%20Hospital%20Readmission%20for%20Patients%20with%20Diabetes.docx) | Full research paper including Sections 1–7, References, AI Usage Log, and Contributions |
+| [Data_Mining_Presentation.pptx](./Data_Mining_Presentation.pptx) | Final 14-slide team presentation deck with speaker notes |
+| [Programming Project.ipynb](./Programming%20Project.ipynb) | Initial Version 1 notebook covering early Tasks 1 and 2 |
+| [requirements.txt](./requirements.txt) | Minimum Python package versions for local installation |
+| [checklist.md](./checklist.md) | Earlier Version 1 rubric and task progress tracker |
+| [research-questions.md](./research-questions.md) | Earlier Version 1 research question notes |
+| [README.md](./README.md) | Project summary, final results, setup guide, and file index |
