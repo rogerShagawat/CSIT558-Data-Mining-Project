@@ -70,7 +70,6 @@ The table below lists all required packages from [requirements.txt](./requiremen
 
 | Package | Minimum Version | Role in Notebook |
 | :--- | :--- | :--- |
-| `ucimlrepo` | `>= 0.0.7` | Supports initial Version 1 UCI data download |
 | `pandas` | `>= 2.3.3` | Loads data, cleans tables, and prepares features |
 | `numpy` | `>= 1.26.4` | Computes numerical arrays and log transforms |
 | `scipy` | `>= 1.14.1` | Computes Cramér's `V` and hierarchical linkage |
@@ -111,10 +110,7 @@ The table below lists each tracked project file and its role.
 
 | File | Role |
 | :--- | :--- |
-| [data_mining.ipynb](./data_mining.ipynb) | Final Version 2 notebook containing executed Tasks 1 through 5 |
+| [data_mining.ipynb](./data_mining.ipynb) | Main analysis notebook containing executed Tasks 1 through 5 |
 | [diabetic_data.csv](./diabetic_data.csv) | Raw Diabetes 130-US Hospitals dataset (`101,766` records, `50` columns) |
-| [Programming Project.ipynb](./Programming%20Project.ipynb) | Initial Version 1 notebook covering early Tasks 1 and 2 |
 | [requirements.txt](./requirements.txt) | Minimum Python package versions for local installation |
-| [checklist.md](./checklist.md) | Earlier Version 1 rubric and task progress tracker |
-| [research-questions.md](./research-questions.md) | Earlier Version 1 research question notes |
 | [README.md](./README.md) | Project summary, final results, setup guide, and file index |
