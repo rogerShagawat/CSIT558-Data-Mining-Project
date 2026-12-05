@@ -1,0 +1,452 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{indentfirst}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{xurl}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\captionsetup[table]{skip=6pt}
+\setlength{\extrarowheight}{2pt}
+
+\title{Predicting Hospital Readmission for Patients with Diabetes}
+\author{Roger Shagawat \and Roxanne Caicedo}
+\date{CSIT 558 Data Mining \\ Fall 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Introduction \& Objectives}
+
+This study examines 30-day hospital readmissions among patients with diabetes. We use the Diabetes 130-US Hospitals dataset from the UCI Machine Learning Repository (Clore et al., 2014). The dataset spans 101,766 inpatient encounters across 130 US hospitals from 1999 to 2008. Each encounter captures patient demographics, utilization history, clinical care, diagnoses, medications, and readmission status. Following standard knowledge-discovery methodology (Han et al., 2022), we apply pattern mining, supervised classification, and unsupervised clustering to identify early-return signals.
+
+Early 30-day returns serve as a standard US hospital quality benchmark. They often reflect inpatient care and discharge-coordination gaps (National Quality Forum, n.d.). Patients with diabetes experience 14.4\% to 22.7\% 30-day readmission rates, exceeding the 8.5\% to 13.5\% overall inpatient range (Ostling et al., 2017). Multimorbidity and complex glycemic management complicate post-discharge recovery for this population. Rubin and Shah (2021) estimate that 30-day diabetes readmissions cost \$20 to \$25 billion annually in the United States.
+
+Risk stratification before discharge offers practical clinical value. Accurate flags may help care teams prioritize transitional-care support, inpatient diabetes education, and timely outpatient follow-up (Rubin \& Shah, 2021). Focusing transition resources on high-risk patients aims to improve continuity of care after hospital discharge.
+
+\subsection{Research Questions}
+
+\begin{itemize}
+\item \textbf{Q1:} Do historical utilization counts (outpatient, emergency, and inpatient visits) predict 30-day readmission better than current-stay intensity (days in hospital, labs, procedures, medications)?
+\item \textbf{Q2:} Which age brackets and primary diagnosis groups exceed the cleaned 8.98\% patient-level 30-day readmission rate?
+\item \textbf{Q3:} Do stay intensity and utilization history form natural patient clusters with distinct 30-day readmission rates?
+\item \textbf{Q4:} Do patients lacking an inpatient HbA1c test return within 30 days more often than tested patients, and do test levels shift risk?
+\end{itemize}
+
+\section{Dataset Description and Preparation}
+
+\subsection{Dataset}
+
+The cohort originates from Cerner Health Facts electronic health records across 130 US hospitals (Strack et al., 2014). Strack et al. (2014) filtered encounters to inpatient diabetes stays lasting 1 to 14 days where clinicians ordered both laboratory tests and medications.
+
+\begin{table}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/raw_sample.png}
+\caption{Five sample records from the raw dataset, showing 10 of the 50 columns.}
+\label{tab:raw-sample}
+\end{table}
+
+The raw file contains 101,766 encounters across 71,518 unique patients, comprising 2 ID columns, 47 input attributes, and the readmitted target. Proper attribute typing guides downstream distance and entropy operations (Han et al., 2022). Eight attributes are numeric counts of current-stay events and prior visits. Thirty-nine attributes are categorical: 4 ordinal (age, weight, max glucose serum, A1C result), 2 binary (medication change, diabetes medication), and 33 nominal. Because admission type, discharge disposition, and admission source represent integer codes without numeric magnitude, we treat them as nominal. Missingness concentrates in weight (96.86\%), medical specialty (49.08\%), payer code (39.56\%), and race (2.23\%). Blank A1C (83.28\%) and max glucose (94.75\%) entries reflect untested laboratory orders rather than missing measurements.
+
+The three-class target exhibits substantial imbalance: 53.91\% show no readmission (NO), 34.93\% return after 30 days (\textgreater{}30), and 11.16\% return within 30 days (\textless{}30). Because minority \textless{}30 returns form only 11.16\% of stays, standard accuracy rewards trivial majority predictions. This skew motivated imbalance-aware tuning and $F_1$ evaluation in Section~\ref{sec:classification}.
+
+\subsection{Exploratory Data Analysis}
+
+\subsubsection{Numeric Attributes}
+
+The 8 numeric attributes measure current-stay intensity and prior healthcare utilization. Raw stays show medians of 4 days, 44 lab procedures, 1 procedure, 15 medications, and 8 diagnoses. Most distributions exhibit strong positive skewness driven by heavy-utilization tails. Prior visit counts have zero medians and third quartiles of zero for outpatient and emergency visits, yet reach 76 prior emergency visits. Box plots reveal high-end outliers across every numeric attribute, reflecting true clinical acuity rather than data errors.
+
+Mapping \texttt{readmitted} ordinally ($\text{NO}=0$, \textgreater{}30$=1$, \textless{}30$=2$) yields weak linear Pearson correlations across numeric attributes. The strongest correlations link current-stay medications with days in hospital ($r = 0.47$) and lab procedures with days in hospital ($r = 0.32$). Prior visits correlate weakly with current-stay variables ($\le 0.10$), and no attribute pair exceeds $r = 0.50$, avoiding multicollinearity. Against ordinal readmission, prior inpatient visits lead ($r = 0.23$), followed by diagnoses ($r = 0.10$) and emergency visits ($r = 0.10$), while other current-stay counts remain $\le 0.06$.
+
+\subsubsection{Categorical Attributes}
+
+Raw stays represent predominantly Caucasian patients (74.78\% overall, 76.49\% non-missing), female patients (53.76\%), and emergency admissions (53.05\%). Age distribution skews older and peaks in the 70--80 bracket (25.62\%). Clinicians skipped A1C testing in 83.28\% of stays and max glucose testing in 94.75\%.
+
+We evaluated pairwise categorical association using bias-adjusted Cram\'er's $V$ across the 11 non-ID, non-diagnosis, non-specialty categorical attributes against the three-class target. Discharge disposition shows the strongest association ($V = 0.132$), followed by admission source ($V = 0.074$), while all remaining attributes stay $\le 0.062$. Thus, no single categorical or numeric attribute separates readmitted encounters independently.
+
+\subsection{Data Cleaning}
+
+We cleaned the dataset in eight steps (Table~\ref{tab:cleaning}) to eliminate target leakage, remove dead-end cohorts, and preserve valid clinical extremes. The cleaned cohort contains 69,979 unique patients across 46 columns with an 8.98\% 30-day readmission rate.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Data cleaning sequence and analytical rationale.}
+\label{tab:cleaning}
+\begin{tabularx}{\textwidth}{|l|>{\raggedright\arraybackslash}p{2.25in}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Step} & \textbf{Action Taken} & \textbf{Analytical Rationale} \\ \hline
+\textbf{1} & Dropped \texttt{weight}, \texttt{payer\_code}, \texttt{examide}, and \texttt{citoglipton} & Extreme sparsity (96.86\% and 39.56\% missing) or zero variance across all records. \\ \hline
+\textbf{2} & Relabeled blank A1C and max glucose fields as ``Not tested'' and \texttt{change} ``Ch'' as ``Yes'' & Distinguishes untested labs from missing values and standardizes binary coding. \\ \hline
+\textbf{3} & Imputed missing race with mode (Caucasian), specialty with ``Missing,'' and secondary/tertiary diagnoses with ``None recorded'' & Low 2.23\% race missingness supports mode fill, whereas 49.08\% specialty and missing secondary codes avoid synthetic distortion. \\ \hline
+\textbf{4} & Removed 3 invalid gender rows and 21 rows lacking \texttt{diag\_1} & Negligible share (0.02\%) with no reliable imputation path. \\ \hline
+\textbf{5} & Removed 2,422 expired or hospice stays (6 discharge codes) & Eliminates zero-risk encounters incapable of future hospital readmission. \\ \hline
+\textbf{6} & Retained earliest eligible stay per patient (sorted by \texttt{encounter\_id}) & Enforces independent patient observations and prevents train-test subject leakage. \\ \hline
+\textbf{7} & Checked exact and non-ID duplicate rows & Found zero duplicate records in the cleaned patient cohort. \\ \hline
+\textbf{8} & Audited outliers using the $1.5 \times \text{IQR}$ rule and retained all records & Heavy-tail visit counts represent genuine high-risk phenotypes rather than noise. \\ \hline
+\end{tabularx}
+\end{table}
+
+\subsection{Feature Preparation}
+
+Following Strack et al. (2014), we mapped over 700 ICD-9 codes across three diagnosis fields into 9 clinical groups. Those groups cover Circulatory, Respiratory, Digestive, Diabetes, Injury, Musculoskeletal, Genitourinary, Neoplasms, and Other.
+
+Encoding aligned feature representations with attribute semantics (Han et al., 2022). Age brackets mapped to numeric midpoints to retain ordinality, and binary attributes mapped to 0/1. Because ``Not tested'' breaks monotonic lab ordering for A1C and max glucose, we one-hot encoded both tests alongside nominal attributes. Rare nominal categories below 1\% support collapsed into ``Other'' to prevent sparse zero-count splits. Twenty non-insulin medications with sparse usage became two numeric counts: active medications and dose changes. We kept insulin as a separate one-hot encoded nominal attribute.
+
+We built two model-specific feature matrices. For k-NN, we applied \texttt{RobustScaler} (median/IQR scaling) to 11 numeric and count features to avoid extreme-outlier compression under min-max scaling. Clustering applied separate log-plus-Z-score scaling in Section~\ref{sec:clustering}. For Apriori and Categorical Naive Bayes, we discretized the 8 core numeric attributes into 3 clinical bins. Days in hospital binned into Short (1--3), Medium (4--7), and Long (8--14), and prior visits binned into 0, 1, and 2+.
+
+We assessed univariate predictive power on the 23 discrete attributes using information gain and gain ratio (Han et al., 2022). Information gain exhibits split bias toward high-cardinality nominals, scoring 0.0110 on \texttt{discharge\_disposition\_id} (21 values) versus 0.0051 on \texttt{number\_inpatient} (3 bins). Gain ratio normalizes by split entropy and ranks \texttt{number\_inpatient} highest (0.0082 vs. 0.0058). Because all univariate scores remained tiny, we kept all 93 features for Decision Tree and k-NN. Categorical Naive Bayes retained all 23 discrete attributes.
+
+\subsection{Readmission Rate by Attribute After Cleaning}
+
+Deduplicating to one encounter per patient lowered the 30-day readmission rate from 11.16\% to 8.98\%. Figure~\ref{fig:eda-rates} shows subgroup rates across age and primary diagnosis on the 69,979 cleaned patients. Patients aged 70--90 exhibit the highest rates (10.24\% to 10.79\%), while every bracket below 60 remains under 8.98\%. Across diagnoses, Injury (10.80\%) and Circulatory admissions (9.68\%) rank highest, while Respiratory stays lowest (7.30\%). Untested A1C patients return at 9.11\%, compared with 8.16\% to 8.62\% for tested patients. Adjusted insulin doses (Down 10.54\%, Up 9.84\%) exceed No insulin (8.30\%) and Steady (9.26\%).
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/fig01_age.png}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/fig01_diag.png}
+\end{subfigure}
+\caption{30-day readmission rate by age bracket and primary diagnosis group on cleaned data, with the 8.98\% overall dashed line.}
+\label{fig:eda-rates}
+\end{figure}
+
+\section{Frequent Pattern and Association Rule Mining}
+
+\subsection{Method}
+
+We converted the discrete cohort into a $69,979 \times 87$ boolean transaction matrix averaging 18.1 items per patient. Following standard itemset pruning (Han et al., 2022), we removed two items exceeding 90\% prevalence: ``Prior Emergency Visits = 0'' and ``Max Glucose Serum = Not tested.'' Ubiquitous items combine freely across baskets without adding discriminative structure. We executed Apriori (\texttt{max\_len = 4}) across five support thresholds (30\%, 20\%, 10\%, 5\%, 3\%) and mined association rules at 10\%, 60\%, and 80\% confidence. We ranked candidate rules by lift rather than confidence alone.
+
+\subsection{Effect of the Support Threshold}
+
+Lowering minimum support expands frequent itemsets exponentially from 231 at 30\% support to 28,618 at 3\% support (Figure~\ref{fig:apriori-support}). Because ``Readmitted = \textless{}30'' represents 8.98\% of patients, itemsets containing \textless{}30 emerge only at 5\% support (18 itemsets) and 3\% support (123 itemsets). At 3\% support, minimum confidence of 10\%, 60\%, and 80\% produced 278,764, 44,263, and 21,710 rules. To suppress redundant specialization rules, we removed supersets adding under 5 confidence points for top-10 rules. We used a 1-point cutoff for \textless{}30 rules.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/fig02_apriori_support.png}
+\caption{Frequent itemset counts by minimum support threshold, highlighting sets with readmitted \textless{}30 (log scale).}
+\label{fig:apriori-support}
+\end{figure}
+
+\subsection{Top Rules}
+
+After redundancy filtering at 60\% minimum confidence, the top 10 rules by lift describe inpatient care complexity rather than readmission:
+
+\begin{itemize}
+\item \textbf{Intensive stays co-occur with polypharmacy.} Patients with long stays (8--14 days) and 3 or more procedures received 21 or more medications in 73.22\% of cases ($\text{lift} = 3.32$). Combining high lab intensity with a medication change yields $\text{lift} = 3.16$. Conversely, short stays with 1--4 diagnoses and zero procedures correspond to 10 or fewer medications at 78.54\% confidence ($\text{lift} = 2.82$).
+\item \textbf{Absence of insulin tracks absence of diabetes therapy.} Digestive admissions with zero insulin and zero medication changes lacked any diabetes medication in 74.16\% of cases ($\text{lift} = 3.11$). Low overall medication count with zero insulin or dose change shows the same association at 9.97\% support ($\text{lift} = 2.81$), indicating secondary diabetes comorbidity.
+\end{itemize}
+
+\subsection{Rules for Readmission Within 30 Days}
+
+Single-consequent rules predicting ``Readmitted = \textless{}30'' at 10\% confidence remain weak. Maximum confidence reaches 10.39\% against the 8.98\% cohort rate, with lifts spanning 1.11 to 1.16. Comorbidity count (8+ diagnoses) appears in three of the four filtered rules. It pairs with diabetes medication ($\text{lift} = 1.16$), untested A1C ($\text{lift} = 1.13$), and Caucasian race ($\text{lift} = 1.13$, reflecting 77.48\% cohort share). High lab counts alone yield $\text{lift} = 1.11$, showing weak combinatorial predictive signal.
+
+\subsection{A Misleading Confidence Trap}
+
+Ranking raw confidence exposes classic high-confidence spurious rules discussed in rule interestingness analysis (Han et al., 2022). The rule ``short stay + steady insulin + not readmitted $\rightarrow$ 0 prior inpatient visits'' achieves 92.70\% confidence. However, 88.29\% of all patients hold zero prior inpatient visits, reducing lift to $0.9270 / 0.8829 = 1.05$. Disjoint antecedent sets reach the exact same 92.70\% confidence, showing that baseline consequent prevalence drives the score rather than antecedent dependence.
+
+\subsection{Clinical Utility of Extracted Rules}
+
+High-lift treatment rules summarize operational resource coupling for pharmacy and staffing demand rather than readmission risk. Readmission rules with lift near 1.11 to 1.16 offer only weak supplementary flags for patients exhibiting 8+ diagnoses, heavy lab use, or untested A1C. Care teams should treat these low-lift patterns as minor transitional-care context rather than standalone predictors.
+
+\section{Classification}
+\label{sec:classification}
+
+\subsection{Setup}
+
+We partitioned 69,979 patients using an 80/20 stratified split preserving the 8.98\% target rate. Training uses 55,983 records (5,026 positives), and testing uses 13,996 (1,257 positives). Under an 8.98\% minority class, accuracy rewards trivial negative predictions, so we optimized minority-class binary $F_1$ across 5-fold stratified cross-validation (Han et al., 2022). Each classifier addressed class imbalance explicitly:
+
+\begin{itemize}
+\item \textbf{Decision Tree:} Uses Gini impurity with \texttt{class\_weight="balanced"} and pre-pruning across \texttt{max\_depth} $\in \{4,6,8,12\}$ and \texttt{min\_samples\_leaf} $\in \{20,50,100\}$. Optimal hyperparameters ($\text{depth} = 8$, $\text{leaf} = 100$) reached 0.213 CV $F_1$.
+\item \textbf{Categorical Naive Bayes:} Fits discrete counts across the 23 attributes in \texttt{ig\_cols}, tuning Laplace smoothing $\alpha \in \{0.5, 1, 2\}$ and priors. Optimal settings ($\alpha = 0.5$, uniform priors $[0.5, 0.5]$) achieved 0.216 CV $F_1$.
+\item \textbf{k-NN:} Wraps \texttt{RandomUnderSampler} and \texttt{RobustScaler} inside an \texttt{imbalanced-learn} pipeline. This design runs balancing and scaling inside each CV training fold without data leakage. Tuning \texttt{n\_neighbors} across $\{15,31,51,101,151,201\}$ and two weight options selected 201 uniform neighbors (0.212 CV $F_1$).
+\end{itemize}
+
+\subsection{Results}
+
+Table~\ref{tab:classification} and Figure~\ref{fig:confusion-matrices} report holdout test performance across all three tuned models. Test $F_1$ scores converge tightly around 0.201 to 0.209, reflecting a recall-precision tradeoff at roughly 13\% precision. Decision Tree and Naive Bayes capture 58.5\% (735/1,257) and 56.1\% (705/1,257) of early returns while generating 5,050 and 4,890 false positives. Undersampled k-NN reduces false positives to 3,956 for higher accuracy (0.669) at lower recall (46.3\%). All three precisions exceed the 8.98\% baseline modestly by roughly 40\% relative lift.
+
+\begin{table}[htbp]
+\centering
+\caption{Holdout test performance for 30-day readmission (\texttt{13,996} test patients).}
+\label{tab:classification}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} \\ \hline
+\textbf{Decision Tree} & 0.602 & 0.127 & 0.585 & 0.209 \\ \hline
+\textbf{Naive Bayes} & 0.611 & 0.126 & 0.561 & 0.206 \\ \hline
+\textbf{k-NN} & 0.669 & 0.128 & 0.463 & 0.201 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig03_confusion_matrices.png}
+\caption{Test set confusion matrices showing counts and row-normalized actual-class percentages across all three classifiers.}
+\label{fig:confusion-matrices}
+\end{figure}
+
+\subsection{Feature Importance (Q1)}
+
+Decision Tree Gini importances quantify relative predictive contribution (Figure~\ref{fig:feature-importance}). Prior utilization accounts for 21.2\% of total Gini reduction, dominated by prior inpatient visits. Combined current-stay intensity features account for 12.4\%. Discharge disposition dominates overall importance alongside the remaining 66.4\% group, as non-home discharge paths reflect post-acute clinical frailty. These split rankings indicate that utilization history outweighs current-stay intensity for Q1.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/fig04_feature_importance.png}
+\caption{Top 15 Decision Tree predictors ranked by normalized Gini impurity reduction.}
+\label{fig:feature-importance}
+\end{figure}
+
+\subsection{Error Analysis and Model Selection}
+
+Comparing mean feature profiles across the Decision Tree confusion quadrants explains the 0.209 $F_1$ ceiling. False negatives (522 missed returns) mirror true negatives (7,689 cleared stays). Both groups mostly discharged home (90.6\% vs. 91.9\%). They share low prior inpatient counts (0.07 vs. 0.04) and short stays (3.67 vs. 3.38 days). Conversely, false positives (5,050) mirror true positives (735) in low home discharge (23.5\% vs. 22.9\%) and age (71.39 vs. 70.27). Both groups also average longer stays (5.47 vs. 5.43 days). Only prior inpatient history separates caught returns from false positives (0.64 vs. 0.32 visits). Thus, inpatient records fail to distinguish low-acuity patients returning after home discharge. Unrecorded post-discharge adherence and social support factors likely drive those returns (Rubin \& Shah, 2021).
+
+We select the Decision Tree for supportive transitional-care deployment. Across comparable $F_1$ scores, it delivers peak recall (58.5\%) alongside transparent clinical split rules. Missing an early readmission carries greater clinical risk than allocating low-cost transitional outreach to false positives.
+
+\section{Clustering}
+\label{sec:clustering}
+
+\subsection{Setup}
+
+To evaluate Q3, we clustered all 69,979 patients across the 8 stay and utilization numeric attributes without exposing target labels. Because right-skewed utilization counts compress distances under raw Euclidean scaling, we applied $\log(1+x)$ transformations to the three prior-visit counts before Z-score standardization (\texttt{StandardScaler}). We compared partitional K-means (\texttt{n\_init = 10}) against agglomerative hierarchical clustering across Complete, Average, and Ward linkages (Han et al., 2022).
+
+\subsection{Clustering Tendency and Cluster Count Selection}
+
+The Hopkins statistic equals 0.045, indicating non-uniform spatial clustering structure relative to a uniform random distribution. Discrete integer tying in hospital utilization counts partially amplifies nearest-neighbor density. Across $k = 2$ to $k = 8$ (Figure~\ref{fig:kmeans-elbow}), within-cluster sum of squares decreases smoothly without a sharp elbow. Silhouette peaks at $k = 4$ ($\approx 0.235$) before dropping at $k = 5$. We therefore chose $k = 4$ clusters.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig05_kmeans_elbow.png}
+\caption{K-means inertia elbow curve and sampled Silhouette scores across $k = 2$ to $8$, peaking at $k = 4$.}
+\label{fig:kmeans-elbow}
+\end{figure}
+
+\subsection{Method Comparison}
+
+Agglomerative distance matrices exceed memory limits on 69,979 patients. We therefore evaluated all four clustering methods on a shared 10,000-patient sample (Table~\ref{tab:cluster-methods}). Three internal validity indices (Silhouette, Davies-Bouldin, Calinski-Harabasz) and largest-cluster share evaluated partition balance and separation (Han et al., 2022).
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Internal clustering comparison on a shared 10,000-patient sample ($k = 4$).}
+\label{tab:cluster-methods}
+\begin{tabularx}{\textwidth}{|l|*{4}{>{\centering\arraybackslash}X|}}
+\hline
+\textbf{Method} & \textbf{Largest Cluster} & \textbf{Silhouette} & \textbf{Davies-Bouldin} & \textbf{Calinski-Harabasz} \\ \hline
+\textbf{K-means} & 59.0\% & 0.237 & 1.484 & 1,738 \\ \hline
+\textbf{Hierarchical (Ward)} & 55.4\% & 0.128 & 1.807 & 1,318 \\ \hline
+\textbf{Hierarchical (Complete)} & 93.8\% & 0.290 & 1.195 & 544 \\ \hline
+\textbf{Hierarchical (Average)} & 99.9\% & 0.579 & 0.547 & 45 \\ \hline
+\end{tabularx}
+\end{table}
+
+Average linkage (99.9\% in one cluster) and Complete linkage (93.8\% in one cluster) exhibit severe outlier-isolation distortion. Both inflate Silhouette and Davies-Bouldin numerically by isolating tiny outlier clusters. Meanwhile, Calinski-Harabasz variance ratios collapse (45 and 544). Between balanced partitions, K-means outperforms Ward across all three internal validity metrics. Silhouette rises from 0.128 to 0.237, Davies-Bouldin improves from 1.807 to 1.484, and Calinski-Harabasz rises from 1,318 to 1,738. The Ward dendrogram (Figure~\ref{fig:ward-dendrogram}) shows four upper branches supporting $k = 4$. We selected full-cohort K-means for downstream profiling.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig06_ward_dendrogram.png}
+\caption{Ward linkage dendrogram on 2,000 sampled patients with the dashed cut line yielding 4 clusters.}
+\label{fig:ward-dendrogram}
+\end{figure}
+
+\subsection{Cluster Profiles (Q3)}
+
+Table~\ref{tab:cluster-profiles} and Figure~\ref{fig:cluster-rates} report cluster profiles. Readmission risk doubles from 7.3\% (Short, Simple Stays) to 15.4\% (Prior Inpatient Visits). Prior-visit clusters (Clusters 3 and 4) exceed Intensive Stays (9.8\%) despite shorter stays, matching Q1 classification findings.
+
+Two-dimensional PCA captures 41.8\% of standardized variance (Figure~\ref{fig:cluster-pca}, with $\text{PC1} = 25.5\%$ and $\text{PC2} = 16.3\%$). PC1 tracks stay intensity (separating Cluster 2 from Cluster 1), whereas PC2 reflects prior utilization (elevating Clusters 3 and 4). Clusters 3 and 4 overlap cleanly in PC space, with Cluster 3 dispersed by skewed prior emergency visit counts.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig07_cluster_pca.png}
+\caption{PCA projection of K-means clusters across 5,000 sampled patients.}
+\label{fig:cluster-pca}
+\end{figure}
+
+Evaluating cluster alignment against ground-truth readmission classes gives adjusted Rand index 0.0495, homogeneity 0.0155, and completeness 0.0129 (Han et al., 2022). Near-zero extrinsic alignment occurs naturally because unsupervised clusters capture clinical care phenotypes rather than pure outcome partitions. Every cluster still contains a minority of returning patients, yet risk stratifies meaningfully across utilization profiles.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Mean cluster profiles across all 8 clustering features and 30-day readmission rate.}
+\label{tab:cluster-profiles}
+\begin{tabularx}{\textwidth}{|l|*{4}{>{\centering\arraybackslash}X|}}
+\hline
+\textbf{Attribute} & \textbf{Cluster 1: Intensive Stays} & \textbf{Cluster 2: Short, Simple Stays} & \textbf{Cluster 3: Prior Emergency Visits} & \textbf{Cluster 4: Prior Inpatient Visits} \\ \hline
+\textbf{Patients ($n$)} & 17,772 & 40,759 & 4,679 & 6,769 \\ \hline
+\textbf{Patients (\%)} & 25.4\% & 58.2\% & 6.7\% & 9.7\% \\ \hline
+\textbf{Days in Hospital} & 7.2 & 2.9 & 4.0 & 4.6 \\ \hline
+\textbf{Lab Procedures} & 55.6 & 36.8 & 42.9 & 46.3 \\ \hline
+\textbf{Procedures} & 2.6 & 1.0 & 1.1 & 1.2 \\ \hline
+\textbf{Medications} & 23.7 & 12.2 & 15.4 & 15.8 \\ \hline
+\textbf{Prior Outpatient Visits} & 0.2 & 0.2 & 0.7 & 0.4 \\ \hline
+\textbf{Prior Emergency Visits} & 0.0 & 0.0 & 1.5 & 0.0 \\ \hline
+\textbf{Prior Inpatient Visits} & 0.0 & 0.0 & 0.3 & 1.5 \\ \hline
+\textbf{Number of Diagnoses} & 8.2 & 6.7 & 7.7 & 7.6 \\ \hline
+\textbf{Readmitted within 30 days} & 9.8\% & 7.3\% & 11.2\% & 15.4\% \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/fig08_cluster_readmission.png}
+\caption{30-day readmission rate across K-means clusters against the 8.98\% cohort dashed line.}
+\label{fig:cluster-rates}
+\end{figure}
+
+\section{Integrated Insights}
+
+All three data mining paradigms converge on the same predictors and predictability limits. Prior inpatient visits rank highest in numeric correlation ($r = 0.23$), gain ratio ($0.0082$), second in Decision Tree importance, and define the highest-risk cluster (15.4\%). Discharge disposition leads categorical Cram\'er's $V$ ($0.132$), information gain ($0.0110$), and overall tree importance. Both tree splits and unsupervised clustering show that prior utilization predicts early readmission more strongly than current-stay complexity. Association rules complement this limit cleanly: top rules model inpatient care intensity ($\text{lift} = 3.32$), whereas readmission rules stay near random baseline ($\text{lift} \le 1.16$). Across tasks, inpatient EHR features hit a ceiling near 0.209 $F_1$ and 0.0495 ARI.
+
+\subsection{Research Questions Revisited}
+
+\begin{itemize}
+\item \textbf{Q1:} Yes. Prior visits outrank current-stay intensity in Gini importance (21.2\% vs. 12.4\%) and K-means risk (15.4\% vs. 9.8\%).
+\item \textbf{Q2:} Modestly. Ages 70--90 show 10.24\% to 10.79\% readmissions, while brackets under 60 stay below 8.98\%. Injury (10.80\%) and Circulatory admissions (9.68\%) rank highest, while Respiratory sits lowest (7.30\%), all with low gain.
+\item \textbf{Q3:} Yes. Four K-means utilization profiles span 7.3\% to 15.4\% 30-day returns, doubling risk across overlapping clusters ($\text{Silhouette} = 0.237$).
+\item \textbf{Q4:} Slightly. Untested A1C patients return at 9.11\%, versus 8.16\% to 8.62\% for tested patients. Tiny information gain (0.0001) and weak rule lift (1.13) rule out A1C alone as a primary predictor.
+\end{itemize}
+
+\section{Limitations and Future Work}
+
+\subsection{Limitations}
+
+Three main limitations frame the interpretation of these findings. First, Clore et al. (2014) and Strack et al. (2014) collected stays from 1999 to 2008, leaving records 18 to 27 years old in 2026. Modern inpatient diabetes standards shifted toward basal-bolus regimens, newer therapies, and continuous glucose monitoring (American Diabetes Association Professional Practice Committee for Diabetes, 2026). Value-based Medicare incentives under HRRP also reshaped discharge coordination nationwide (Centers for Medicare \& Medicaid Services, n.d.). Both baseline readmission rates and predictor weights may therefore differ in contemporary hospital cohorts.
+
+Second, clinical and post-discharge gaps constrain predictive performance. Raw data lacks 96.86\% of weights, 49.08\% of medical specialties, and 39.56\% of payer codes. Clinicians omitted A1C and max glucose tests in 83.28\% and 94.75\% of raw stays (leaving 81.65\% of cleaned patients without A1C). Crucially, Health Facts records terminate at discharge without outpatient follow-up, pharmacy adherence, or home-support measures. Rubin and Shah (2021) identify those post-discharge factors as key readmission drivers. That missing data likely explains the 522 low-acuity home-discharged returns missed by our classifier.
+
+Third, cohort scope, low precision, and demographic skew carry clinical and equity implications. Because Health Facts captures only the 130 participating facilities (Strack et al., 2014), readmissions to outside hospitals appear as non-returns. Deduplicating to earliest stays prevented train-test leakage and lowered the 20--30 readmission rate from 14.24\% raw to 7.40\% cleaned, yet omits longitudinal multi-stay trajectories. Holdout precision plateaued near 13\%, flagging roughly seven non-returning patients per true return. With mode imputation producing 77.48\% Caucasian records (74.78\% raw), underrepresented racial groups require formal fairness checks before deployment (Rajkomar et al., 2018). Models should solely expand transitional-care support rather than restrict services, recognizing all patterns as associational rather than causal.
+
+\subsection{Future Work}
+
+Four methodological extensions follow directly from these limitations. First, incorporating discharge disposition and primary diagnosis groups into pattern mining and clustering could improve subgroup stratification. Second, regularized gradient-boosted or random forest ensembles with calibrated probability thresholds could align precision with hospital transitional-care capacity.
+
+Third, linking EHR stays with outpatient visits, pharmacy fills, and social support addresses the key blind spot in error analysis (Rubin \& Shah, 2021). Fourth, researchers should test this pipeline on diverse, modern multi-hospital cohorts alongside formal subgroup fairness checks (Rajkomar et al., 2018).
+
+\section*{References}
+\addcontentsline{toc}{section}{References}
+\begingroup
+\sloppy
+\setlength{\parindent}{-2em}
+\setlength{\leftskip}{2em}
+\setlength{\parskip}{3pt}
+
+American Diabetes Association Professional Practice Committee for Diabetes. (2026). 16. Diabetes care in the hospital: Standards of care in diabetes---2026. \textit{Diabetes Care}, 49(Supplement 1), S339--S355. \url{https://doi.org/10.2337/dc26-S016}
+
+Centers for Medicare \& Medicaid Services. (n.d.). Hospital Readmissions Reduction Program (HRRP). \url{https://www.cms.gov/medicare/payment/prospective-payment-systems/acute-inpatient-pps/hospital-readmissions-reduction-program-hrrp}
+
+Clore, J., Cios, K., DeShazo, J., \& Strack, B. (2014). Diabetes 130-US Hospitals for Years 1999--2008 [Dataset]. UCI Machine Learning Repository. \url{https://doi.org/10.24432/C5230J}
+
+Han, J., Pei, J., \& Tong, H. (2022). \textit{Data mining: Concepts and techniques} (4th ed.). Morgan Kaufmann.
+
+National Quality Forum. (n.d.). Hospital-Wide All-Cause Unplanned Readmission Measure (HWR), NQF \#1789. Centers for Medicare \& Medicaid Services. \url{https://www.qualityforum.org/Projects/a-b/All_Cause_Admissions_and_Readmissions/1789_Measure_Worksheet.aspx}
+
+Ostling, S., Wyckoff, J., Ciarkowski, S. L., Pai, C.-W., Choe, H. M., Bahl, V., \& Gianchandani, R. (2017). The relationship between diabetes mellitus and 30-day readmission rates. \textit{Clinical Diabetes and Endocrinology}, 3(3). \url{https://doi.org/10.1186/s40842-016-0040-x}
+
+Rajkomar, A., Hardt, M., Howell, M. D., Corrado, G., \& Chin, M. H. (2018). Ensuring fairness in machine learning to advance health equity. \textit{Annals of Internal Medicine}, 169(12), 866--872. \url{https://doi.org/10.7326/M18-1990}
+
+Rubin, D. J., \& Shah, A. A. (2021). Predicting and preventing acute care re-utilization by patients with diabetes. \textit{Current Diabetes Reports}, 21(9), 34. \url{https://doi.org/10.1007/s11892-021-01402-7}
+
+Strack, B., DeShazo, J. P., Gennings, C., Olmo, J. L., Ventura, S., Cios, K. J., \& Clore, J. N. (2014). Impact of HbA1c measurement on hospital readmission rates: Analysis of 70,000 clinical database patient records. \textit{BioMed Research International}, 2014, 781670. \url{https://doi.org/10.1155/2014/781670}
+
+\endgroup
+
+\clearpage
+\appendix
+\counterwithin{table}{section}
+\section{AI Usage Log}
+
+\subsection{Workflow, Learning Support, Privacy, and Paper Review}
+
+Throughout this project, both teammates used AI tools within human-in-the-loop workflows. Roger Shagawat used Antigravity tools (Gemini) under a Plan $\rightarrow$ Review $\rightarrow$ Approve $\rightarrow$ Execute $\rightarrow$ Check workflow. He first logged entries in ai-usage-log.md (later retired from the final repository) and extended logs through final checks. Roxanne Caicedo used Claude (Anthropic) in a directed chat workflow across Version 2 (data\_mining.ipynb on branch project\_V2). She guided each modeling step using course instructions, class notes, and the Version 1 notebook. She ran every cell locally and checked every chart, count, and metric against notebook outputs. Both teammates also used AI to refresh class concepts such as lift, Gini impurity, Laplacian Naive Bayes, information gain, and clustering indices.
+
+During manuscript preparation, Roxanne wrote and edited Sections 1--6 sentence by sentence, using AI only for early drafts and source discovery. Roger then used AI to proofread the full paper, tighten wording, standardize formatting, and check every empirical figure against primary sources. All analyses used only the public, de-identified UCI Diabetes 130-US Hospitals dataset (ID 296). Neither teammate shared private or identifying data with any AI tool, and all interpretations remain the team's own work.
+
+\subsection{Logged AI Usage Entries}
+
+Table~\ref{tab:ai-entries} lists 17 AI usage entries across both teammates, reconciled against the executed data\_mining.ipynb pipeline. Entries 1--10 document Roger's work (Antigravity / Gemini) across Version 1 setup, reproducibility checks, Section 7, and manuscript polishing. Entries 11--17 document Roxanne's work (Claude / Anthropic) across Version 2 modeling Tasks 1--4 and Sections 1--6 drafting.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{| >{\raggedright\arraybackslash}p{0.18\dimexpr\textwidth-8\tabcolsep-5\arrayrulewidth\relax} | >{\raggedright\arraybackslash}p{0.16\dimexpr\textwidth-8\tabcolsep-5\arrayrulewidth\relax} | >{\raggedright\arraybackslash}p{0.33\dimexpr\textwidth-8\tabcolsep-5\arrayrulewidth\relax} | >{\raggedright\arraybackslash}p{0.33\dimexpr\textwidth-8\tabcolsep-5\arrayrulewidth\relax} |}
+\caption{Logged AI usage entries across Roger Shagawat and Roxanne Caicedo.} \label{tab:ai-entries} \\[4pt]
+\hline
+\textbf{Entry \& Scope} & \textbf{Member \& Tool} & \textbf{Purpose \& Prompt Summary} & \textbf{Human Checks \& Modifications} \\ \hline
+\endfirsthead
+\multicolumn{4}{@{}l@{}}{\textit{Table \ref{tab:ai-entries} (continued)}} \\
+\hline
+\textbf{Entry \& Scope} & \textbf{Member \& Tool} & \textbf{Purpose \& Prompt Summary} & \textbf{Human Checks \& Modifications} \\ \hline
+\endhead
+\multicolumn{4}{r@{}}{\textit{Continued on next page}} \\
+\endfoot
+\endlastfoot
+\textbf{1. Dataset Audit, EDA \& Cleaning} & Roger / Antigravity (Gemini) & Describe UCI ID 296 (101,766 stays, 71,518 patients, 50 columns), plot distributions, and plan cleaning. & Ran code locally. Aligned cleaning with Q1--Q4 (69,979 patients, 8.98\% \textless{}30 rate) and changed stay KDE plots to discrete bars. \\ \hline
+\textbf{2. Environment Docs \& Hygiene} & Roger / Antigravity (Gemini) & Draft README.md, requirements.txt, and local Jupyter setup instructions. & Removed Databricks text, removed in-notebook pip installs, and excluded the course rubric PDF from repo docs. \\ \hline
+\textbf{3. ICD-9 Grouping \& Feature Prep} & Roger / Antigravity (Gemini) & Group 700+ ICD-9 codes into 9 Strack categories, encode 93 features, and prepare RobustScaler and binning. & Checked encoded outputs locally. Rejected mode fill on diag\_2/diag\_3 and labeled blank labs as 'Not tested.' \\ \hline
+\textbf{4. Rubric Audit \& Checklist} & Roger / Antigravity (Gemini) & Map assignment rubric items across Tasks 1--5 into a structured checklist. & Checked each rubric item and standardized checkbox tracking in checklist.md (later retired from the final repository). \\ \hline
+\textbf{5. Frequent Pattern Mining} & Roger / Antigravity (Gemini) & Build patient basket matrix (69,979 x 87 items, 18.1 avg) and run Apriori across 30\% to 3\% support. & Dropped \textgreater{}90\%-support items and checked itemset growth (231 to 28,618 sets, with 123 \textless{}30 sets at 3\% support). \\ \hline
+\textbf{6. Rules \& Literature Check} & Roger / Antigravity (Gemini) & Mine rules at 10\%, 60\%, and 80\% confidence, rank by lift, and inspect clinical papers. & Checked top lifts (3.32 overall, 1.11--1.16 for \textless{}30), disabled table truncation, and checked clinical DOIs. \\ \hline
+\textbf{7. Classification Exploration} & Roger / Antigravity (Gemini) & Review CV tuning and benchmark balanced Decision Tree, Categorical Naive Bayes, and k-NN. & Checked 80/20 split (55,983 / 13,996) and 5-fold F1 tuning (0.209 DT, 0.206 NB, 0.201 k-NN). \\ \hline
+\textbf{8. V2 Polish \& Execution} & Roger / Antigravity (Gemini) & Proofread data\_mining.ipynb, clarify comments, and run top-to-bottom execution checks. & Fixed 4 typos, patched Matplotlib 3.8 boxplot(vert=False), and ran all 17 code cells with zero errors. \\ \hline
+\textbf{9. Paper Proofreading \& Layout} & Roger / Antigravity (Gemini) & Proofread the DOCX manuscript, standardize headings, and fix wrapping issues. & Checked grammar edits, moved floating tables and figures inline, and checked clean PDF pagination. \\ \hline
+\textbf{10. Section 7 \& Citations} & Roger / Antigravity (Gemini) & Draft Limitations and Future Work with 2026 currency context and check References. & Checked cohort numbers against data\_mining.ipynb and checked ADA (2026), CMS HRRP, and Rajkomar et al. (2018) links. \\ \hline
+\textbf{11. V2 Attribute Types \& EDA} & Roxanne / Claude (Anthropic) & Draft code for schema tables, skewness, IQR, Cram\'er's V, and readmission correlations. & Kept V1 checks, omitted zero-quartile visit box plots, and checked every rendered chart and table. \\ \hline
+\textbf{12. V2 Questions \& Cleaning} & Roxanne / Claude (Anthropic) & Draft V2 cleaning pipeline comparing hospice exclusion order against first-stay filtering. & Refined Q2, added Q3/Q4, relabeled medication change once, and checked all cleaning counts. \\ \hline
+\textbf{13. V2 Features \& Info Gain} & Roxanne / Claude (Anthropic) & Draft one-hot encoding, RobustScaler, 3-bin discretization, and information gain rankings. & Kept A1C/glucose one-hot ('Not tested' unordered), retained medication counts, and checked gain tables. \\ \hline
+\textbf{14. V2 Apriori \& Rules} & Roxanne / Claude (Anthropic) & Draft V2 Apriori runs (60\% min confidence) and plain-English rule summaries. & Dropped \textgreater{}90\% items and near-duplicate rules (\textless{}5-point gain), then checked metrics against tables. \\ \hline
+\textbf{15. V2 Classification} & Roxanne / Claude (Anthropic) & Draft train/test split, 5-fold CV tuning, tree feature importance, and error analysis. & Applied class notes (Laplacian NB, Gini splits), wrote explanations in own words, and checked confusion counts. \\ \hline
+\textbf{16. V2 Clustering} & Roxanne / Claude (Anthropic) & Draft K-means and hierarchical comparisons, intrinsic/extrinsic scores, and cluster plots. & Checked cluster tables against PCA plots and method metrics, then selected final paper figures. \\ \hline
+\textbf{17. Core Drafting (Sections 1--6)} & Roxanne / Claude (Anthropic) & Draft initial text for selected sections and list candidate clinical sources. & Rewrote Sections 1--6 sentence by sentence, standardized lab phrasing, and checked every figure. \\ \hline
+\end{longtable}
+\endgroup
+
+\subsection{Team Checks, Fixes, and Rejections on AI Output}
+
+Table~\ref{tab:ai-cases} lists nine instances where teammates checked, fixed, or rejected AI-generated code, charts, prose, formatting, or references.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{| >{\raggedright\arraybackslash}p{0.18\dimexpr\textwidth-8\tabcolsep-5\arrayrulewidth\relax} | >{\raggedright\arraybackslash}p{0.15\dimexpr\textwidth-8\tabcolsep-5\arrayrulewidth\relax} | >{\raggedright\arraybackslash}p{0.335\dimexpr\textwidth-8\tabcolsep-5\arrayrulewidth\relax} | >{\raggedright\arraybackslash}p{0.335\dimexpr\textwidth-8\tabcolsep-5\arrayrulewidth\relax} |}
+\caption{Documented cases where teammates checked, fixed, or rejected AI output.} \label{tab:ai-cases} \\[4pt]
+\hline
+\textbf{Case} & \textbf{Member \& Tool} & \textbf{Initial AI Output / Issue Found} & \textbf{Team Checks \& Fixes} \\ \hline
+\endfirsthead
+\multicolumn{4}{@{}l@{}}{\textit{Table \ref{tab:ai-cases} (continued)}} \\
+\hline
+\textbf{Case} & \textbf{Member \& Tool} & \textbf{Initial AI Output / Issue Found} & \textbf{Team Checks \& Fixes} \\ \hline
+\endhead
+\multicolumn{4}{r@{}}{\textit{Continued on next page}} \\
+\endfoot
+\endlastfoot
+\textbf{1. Discrete Integer KDE Artifact} & Roger / Antigravity & Plotted integer time\_in\_hospital (1--14 days) with continuous KDE, creating wavy integer peaks. & Inspected the notebook chart locally and switched to discrete integer bars (discrete=True, kde=False). \\ \hline
+\textbf{2. Mode-Imputed Diagnoses \& Weight} & Roger / Antigravity & Filled missing diag\_2/diag\_3 with the mode ('250') and kept sparse weight (96.86\% missing). & Checked post-cleaning class rates, labeled missing diagnoses 'None recorded' in V2, and dropped weight. \\ \hline
+\textbf{3. Truncated Rule Output} & Roger / Antigravity & Pandas hid long rule antecedents behind '...', and early notes omitted full DOIs. & Set max\_colwidth=None, re-ran the cell to inspect exact antecedents, and added full DOIs. \\ \hline
+\textbf{4. Databricks \& PDF Repo Scope} & Roger / Antigravity & Draft documentation named Databricks paths, in-notebook pip installs, and the rubric PDF. & Rejected cloud setup steps, removed pip install cells, and scoped README to local project files. \\ \hline
+\textbf{5. Paper Layout \& Wrapping} & Roger / Antigravity & Early formatting left floating tables wrapping awkwardly, 110+ blank spacers, and uneven APA indents. & Checked rendered PDF pages, removed blank spacers, placed tables inline, and standardized margins. \\ \hline
+\textbf{6. Section 7 \& Notebook Fix} & Roger / Antigravity & Initial limitations lacked 2026 currency context, and Matplotlib 3.8 rejected orientation keywords. & Added 2026 age context (18--27 years), checked ADA/HRRP/Rajkomar links, and fixed boxplot(vert=False). \\ \hline
+\textbf{7. EDA Prose Before Plots} & Roxanne / Claude & Drafted box-plot and histogram notes from tables alone, misstating outliers and diagnosis skew. & Checked text against rendered plots and fixed both outlier and distribution descriptions. \\ \hline
+\textbf{8. Quality-Measure Citation Mismatch} & Roxanne / Claude & Proposed CMS HRRP as the main Section 1 diabetes readmission benchmark. & Noted HRRP covers 6 non-diabetes conditions. Used Measure \#1789 and Ostling et al. (2017) instead. \\ \hline
+\textbf{9. Rounded A1C Rates Hiding Q4} & Roxanne / Claude & Rounded tested and untested A1C rates to 'about 9\%', hiding the Q4 gap. & Re-ran exact cohort rates (9.11\% untested vs. 8.16\%--8.62\% tested) and reported them in Section 2.5. \\ \hline
+\end{longtable}
+\endgroup
+
+\section{Individual Contribution Statement}
+
+\textbf{Roger Shagawat:} Roger wrote the initial Version 1 codebase in Programming Project.ipynb (later retired from the final repository). He defined the initial problem scope and research questions, and built initial Task 1 and Task 2 pipelines. He also authored initial documentation files (README.md, requirements.txt, checklist.md, and ai-usage-log.md), with checklist.md and ai-usage-log.md later retired from the final repository. For final submission, Roger checked the integrated notebook and full paper. He fixed typos, expanded Section 7 with 2026 citations, standardized layout, and built the team presentation deck.
+
+\textbf{Roxanne Caicedo:} Roxanne built Version 2 in data\_mining.ipynb, unifying the end-to-end pipeline for reproducible local execution. She implemented and analyzed Tasks 3, 4, and 5. Her modeling covers stratified classification, 5-fold CV tuning, Decision Tree feature importance, and error analysis. She also ran K-means and hierarchical clustering, PCA projection, extrinsic checks, and cross-task synthesis. Roxanne wrote Sections 1 through 6 of the research paper.
+
+\end{document}

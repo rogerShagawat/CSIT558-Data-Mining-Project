@@ -1,0 +1,38 @@
+\contentsline {section}{\numberline {1}Introduction \& Objectives}{3}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Research Questions}{3}{subsection.1.1}%
+\contentsline {section}{\numberline {2}Dataset Description and Preparation}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Dataset}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Exploratory Data Analysis}{4}{subsection.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.1}Numeric Attributes}{4}{subsubsection.2.2.1}%
+\contentsline {subsubsection}{\numberline {2.2.2}Categorical Attributes}{4}{subsubsection.2.2.2}%
+\contentsline {subsection}{\numberline {2.3}Data Cleaning}{5}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Feature Preparation}{5}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Readmission Rate by Attribute After Cleaning}{6}{subsection.2.5}%
+\contentsline {section}{\numberline {3}Frequent Pattern and Association Rule Mining}{6}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Method}{6}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Effect of the Support Threshold}{6}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Top Rules}{7}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}Rules for Readmission Within 30 Days}{7}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}A Misleading Confidence Trap}{8}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.6}Clinical Utility of Extracted Rules}{8}{subsection.3.6}%
+\contentsline {section}{\numberline {4}Classification}{8}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Setup}{8}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Results}{8}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Feature Importance (Q1)}{9}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Error Analysis and Model Selection}{9}{subsection.4.4}%
+\contentsline {section}{\numberline {5}Clustering}{10}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Setup}{10}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Clustering Tendency and Cluster Count Selection}{10}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Method Comparison}{10}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Cluster Profiles (Q3)}{11}{subsection.5.4}%
+\contentsline {section}{\numberline {6}Integrated Insights}{14}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Research Questions Revisited}{14}{subsection.6.1}%
+\contentsline {section}{\numberline {7}Limitations and Future Work}{14}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Limitations}{14}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Future Work}{15}{subsection.7.2}%
+\contentsline {section}{References}{15}{section*.15}%
+\contentsline {section}{\numberline {A}AI Usage Log}{16}{appendix.A}%
+\contentsline {subsection}{\numberline {A.1}Workflow, Learning Support, Privacy, and Paper Review}{16}{subsection.A.1}%
+\contentsline {subsection}{\numberline {A.2}Logged AI Usage Entries}{16}{subsection.A.2}%
+\contentsline {subsection}{\numberline {A.3}Team Checks, Fixes, and Rejections on AI Output}{17}{subsection.A.3}%
+\contentsline {section}{\numberline {B}Individual Contribution Statement}{18}{appendix.B}%
