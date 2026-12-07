@@ -1,0 +1,581 @@
+\documentclass{article}
+
+\usepackage[margin=1.5in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{indentfirst}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{subcaption}
+\usepackage{chngcntr}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+
+\definecolor{tblBlueOdd}{HTML}{DCECFB}
+\definecolor{tblBlueEven}{HTML}{F1F7FD}
+\definecolor{tblGreenOdd}{HTML}{D4ECD5}
+\definecolor{tblGreenEven}{HTML}{EEF7EE}
+\definecolor{tblGrayOdd}{HTML}{E9ECEF}
+\definecolor{tblGrayEven}{HTML}{F6F8FA}
+\definecolor{tblYellowOdd}{HTML}{FDF0C2}
+\definecolor{tblYellowEven}{HTML}{FEFAE8}
+
+\setlength{\extrarowheight}{2pt}
+\renewcommand{\arraystretch}{1.15}
+
+\hypersetup{
+  pdftitle={Predicting Hospital Readmission for Patients with Diabetes},
+  pdfauthor={Roger Shagawat and Roxanne Caicedo}
+}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+
+\title{Predicting Hospital Readmission for Patients with Diabetes}
+\author{Roger Shagawat and Roxanne Caicedo}
+\date{CSIT 558 Data Mining \\ Fall 2026}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Introduction \& Objectives}\label{sec:intro}
+
+This project studies hospital readmissions for patients with diabetes using the Diabetes 130-US Hospitals dataset from the UCI Machine Learning Repository. The dataset covers 101,766 hospital stays from 130 US hospitals between 1999 and 2008. Each record describes the patient, their stay, their past hospital visits, their diagnoses and diabetes care, and whether they were readmitted. We use frequent pattern mining, classification, and clustering to find which patients are most likely to be readmitted within 30 days.
+
+A readmission within 30 days of discharge is most likely tied to the care provided during a patient's stay and the plans made for their recovery, both of which are within the hospital's control to directly work on and improve. For the same reasons, the 30-day readmission rate is a common measure used to determine quality of hospital care in the US (National Quality Forum, n.d.). Patients with diabetes are an important group to study, since their 30-day readmission rates are higher than those of hospitalized patients overall (Ostling et al., 2017), as diabetes often comes with other health problems that complicate recovery and follow-up. These readmissions are costly for both patients and hospitals. According to a 2021 review by Rubin and Shah, 30-day readmissions of patients with diabetes cost an estimated \$20 to \$25 billion a year in US health care costs.
+
+Identifying which patients with diabetes are most likely to be readmitted within 30 days is therefore a priority for hospitals. A hospital could run an analysis like this to determine which patients need extra attention before and after discharge, such as more careful recovery planning or a follow-up call. This would help hospitals target their care to the patients with diabetes who are most likely to return, which could lower both readmission rates and costs.
+
+\subsection{Research Questions}
+
+\begin{itemize}
+  \item \textbf{Q1:} Is a patient's history of past hospital visits (inpatient, emergency, outpatient) a better predictor of readmission within 30 days than how intensive their current stay was (length of stay, lab tests, procedures, medications)?
+  \item \textbf{Q2:} Which age groups and primary diagnosis groups have a 30-day readmission rate noticeably higher than the overall patient rate (8.98\%, found after cleaning: based on each patient's first eligible stay and excluding patients who died or went to hospice)?
+  \item \textbf{Q3:} Do patients naturally form distinct groups based on their hospital stay and visit history, and do some groups have much higher readmission rates than others?
+  \item \textbf{Q4:} Are patients whose A1C wasn't tested during their stay readmitted more often than those who were tested, and does the test result make a difference?
+\end{itemize}
+
+\section{Dataset Description and Preparation}
+
+\subsection{Dataset}
+
+The data comes from the Health Facts database (Cerner Corporation), which collects electronic health records from hospitals across the US, and was published by Strack et al.\ (2014). It only includes inpatient stays of 1 to 14 days for patients with a diabetes diagnosis, where lab tests were done and medications were given during the stay.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Sample of five records from the raw data, showing 10 of the 50 columns.}
+  \label{tab:raw-sample}
+  \includegraphics[width=\textwidth]{figures/table1_raw_sample.png}
+\end{table}
+
+The dataset has 101,766 hospital stay records from 71,518 unique patients, with 2 ID columns, 47 attributes, and the class label. The attributes are 8 numeric (like days in hospital, lab tests, and prior visits) and 39 categorical: 4 ordinal (age, weight, max glucose serum, and A1C result), 2 binary (medication change and diabetes medication), and 33 nominal (like race, gender, discharge disposition, three diagnosis codes, and 23 medication columns). Admission type, discharge disposition, and admission source are stored as numbers, but they're codes for categories, so we treat them as nominal. Weight is missing for about 97\% of records, medical specialty for about 49\%, payer code for about 40\%, and race for about 2\%. Max glucose serum and A1C result are blank for most records as well, but in this case, a blank just means the test wasn't done, not that data is missing.
+
+The class label, readmitted, has three values: 53.91\% of stays were not readmitted, 34.93\% were readmitted after more than 30 days, and 11.16\% were readmitted within 30 days. Since readmission within 30 days is only about 11\% of stays, a model could reach high accuracy just by always predicting that a patient isn't readmitted, which affected how we built and evaluated the classifiers, as described in Section~\ref{sec:classification-setup}.
+
+\subsection{Exploratory Data Analysis}
+
+\subsubsection{Numeric Attributes}
+
+The 8 numeric attributes describe the current stay (days in hospital, lab tests, procedures, medications, and number of diagnoses) and the patient's prior visits (outpatient, emergency, and inpatient). A typical stay lasted about 4 days, with a median of 44 lab tests, 1 procedure, 15 medications, and 8 diagnoses. Most of these attributes are right-skewed, with most patients at low values and a few much higher. The prior visit counts are the most skewed: most patients had no prior visits at all, but a few had many, up to 76 prior emergency visits. The box plots show outliers above the upper whisker for every attribute, which are real patients with long stays or many visits, not errors.
+
+Using Pearson's correlation coefficient, we found that the strongest correlations were between attributes of the current stay: longer stays come with more medications (0.47) and more lab tests (0.32). The prior visit counts are barely related to the current stay (all 0.10 or lower), and no pair of attributes has a correlation above 0.50, so we kept all of them. Against readmission, prior inpatient visits have the strongest correlation (0.23), and every current stay attribute is 0.06 or lower, except number of diagnoses (0.10).
+
+\subsubsection{Categorical Attributes}
+
+The categorical attributes describe the patient, their admission, their diagnoses, and their diabetes care. Most stays are for Caucasian patients (about 75\%), slightly more are for women (about 54\%), and over half are emergency admissions. Most patients are older, with stays peaking in the 70-80 age group. The A1C and max glucose tests were not done in most stays, about 83\% and 95\% respectively.
+
+To see how the categorical attributes relate to readmission, we used Cram\'er's V. Discharge disposition has the strongest relationship (0.13), and every other categorical attribute is 0.07 or lower. So, like the numeric attributes, no single categorical attribute predicts readmission well on its own.
+
+\subsection{Data Cleaning}
+
+We cleaned the data in eight steps, summarized in the table below. After cleaning, the data had 69,979 patients and 46 columns, and 8.98\% were readmitted within 30 days.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Data cleaning steps and the reason for each.}
+  \label{tab:cleaning-steps}
+  \begin{tabularx}{\textwidth}{|c|Y|Y|}
+    \hline
+    \textbf{Step} & \textbf{What we did} & \textbf{Why we did it} \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{1} & Removed weight, payer code, examide, and citoglipton & Weight is about 97\% missing, payer code is about 40\% missing billing information, and examide and citoglipton have the same value for every record \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{2} & Relabeled blank A1C and max glucose results as ``Not tested,'' and medication change from ``Ch'' to ``Yes'' & A blank means the test wasn't done, not missing data, and ``Yes'' matches the format of diabetes medication \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{3} & Filled missing race with the most common value (Caucasian), medical specialty with ``Missing,'' and the second and third diagnosis with ``None recorded'' & Race is only about 2\% missing; specialty is about half missing, too much to guess; a blank diagnosis most likely means none was recorded \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{4} & Removed 3 rows with invalid gender and 21 with no primary diagnosis & No reliable way to fill them in, and 24 rows is too few to change the data \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{5} & Removed patients who died or went to hospice & They can't be readmitted \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{6} & Kept each patient's first eligible stay & So every patient counts once, and the same patient can't be in both the training and test data \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{7} & Checked for duplicate rows & None found, with or without the ID columns \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{8} & Counted outliers with the $1.5 \times \mathrm{IQR}$ rule and kept them & They're real high-risk patients, not errors \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Feature Preparation}
+
+We grouped the three diagnosis columns, which have over 700 different codes each, into 9 categories (Circulatory, Respiratory, Digestive, Diabetes, Injury, Musculoskeletal, Genitourinary, Neoplasms, and Other), using the same groupings as Strack et al.\ (2014).
+
+To encode the categorical attributes, we replaced ordinal age ranges with their midpoints so the order is kept, and converted gender (binary after removing Unknown/Invalid rows) and the two binary attributes to 0 or 1. A1C result and max glucose serum are also ordinal, but ``Not tested'' doesn't fit into the order of their results. So for these two tests and for the nominal attributes, we gave each category its own binary column. This keeps every category separate, so no information is collapsed or lost, and doesn't force an order where one doesn't apply. For the nominal attributes medical specialty, admission type, discharge disposition, and admission source, categories under 1\% of patients were grouped as ``Other.'' Most of the 20 diabetes medications other than insulin are rarely used, so we replaced them with two counts: how many the patient was on, and how many had a dose change. Insulin is the most commonly used diabetes medication, so we kept it as its own attribute and encoded it like the nominal attributes.
+
+For k-NN, we scaled the numeric attributes with RobustScaler, which subtracts the median and divides by the IQR, so the outliers we kept don't distort the scale. We didn't use min-max normalization, since a few extreme values, like 76 prior emergency visits, would squeeze almost every other patient into a tiny range near 0. Clustering uses its own scaling, described in Section~\ref{sec:clustering}. For pattern mining and Naive Bayes, we binned each numeric attribute into three groups, like Short (1-3 days), Medium (4-7 days), and Long (8-14 days) for days in hospital, and 0, 1, and 2 or more for prior visits.
+
+Finally, we ranked the attributes by information gain and gain ratio with respect to readmission within 30 days. Discharge disposition had the highest information gain (0.0110) and prior inpatient visits the highest gain ratio (0.0082). All values were small, which matches the weak correlations in the EDA, so we kept all attributes for modeling.
+
+\subsection{Readmission Rate by Attribute After Cleaning}\label{sec:readmission-by-attr}
+
+After cleaning, each patient appears once, and the overall rate of readmission within 30 days drops from 11.16\% to 8.98\%. We recalculated the readmission rate for each value of the key categorical attributes on the cleaned data. Patients aged 70 to 90 have the highest rates (about 10\% to 11\%), and every age group under 60 is below average. By primary diagnosis, patients admitted for an injury have the highest rate (about 11\%), followed by circulatory problems (about 10\%), while respiratory diagnoses have the lowest (about 7\%). Patients whose A1C wasn't tested have a slightly higher rate (9.11\%) than patients who were tested (8.16\% to 8.62\%). Patients whose insulin dose was lowered or raised have the highest readmission rates among the medication attributes (about 11\% and 10\%).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig1a_readmission_by_age.png}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig1b_readmission_by_diagnosis.png}
+  \end{subfigure}
+  \caption{Readmission rate within 30 days by age group and primary diagnosis group (cleaned data). The dashed line is the overall rate of 8.98\%.}
+  \label{fig:readmission-by-attr}
+\end{figure}
+
+\section{Frequent Pattern and Association Rule Mining}
+
+\subsection{Method}
+
+We turned each patient into a transaction made of items like ``Days in Hospital = Long (8-14)'' or ``Readmitted = <30,'' using the binned numeric attributes and the main categorical attributes. Before running Apriori, we removed items that over 90\% of patients have, like having no prior emergency visits, since items that common can be added to almost any rule without changing it. We ran Apriori at five minimum support thresholds (30\%, 20\%, 10\%, 5\%, and 3\%), generated association rules at three minimum confidence levels (10\%, 60\%, and 80%), and ranked the rules by lift.
+
+\subsection{Effect of the Support Threshold}
+
+Lowering the minimum support threshold finds many more frequent itemsets: 231 at 30\%, but 28,618 at 3\%, mostly from longer combinations of items. The threshold also decides which outcomes we can study. Only about 9\% of patients were readmitted within 30 days, so ``Readmitted = <30'' only appears in frequent itemsets at 5\% and 3\% thresholds. The tradeoff is that a low threshold also produces thousands of itemsets, many of them near-duplicates, so we skipped any rule whose extra ``If'' items raised confidence by less than 5 points over a simpler rule.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/fig2_frequent_itemsets.png}
+  \caption{Number of frequent itemsets at each minimum support threshold, and how many include readmitted <30 (log scale).}
+  \label{fig:frequent-itemsets}
+\end{figure}
+
+\subsection{Top Rules}
+
+The top 10 rules (minimum confidence 60\%) show two main patterns:
+
+\begin{itemize}
+  \item \textbf{Intensive stays go with high medication counts.} Patients with a long stay and 3 or more procedures were on 21 or more medications 73\% of the time, compared to about 22\% of all patients (lift 3.32). Replacing procedures with high lab tests and a medication change gives a similar rule (lift 3.16). The reverse also holds: patients with a short stay, few diagnoses, and no procedures were on 10 or fewer medications 79\% of the time (lift 2.82).
+  \item \textbf{No insulin goes with no diabetes medication.} Patients admitted for a digestive problem with no insulin and no medication change had no diabetes medication 74\% of the time, compared to about 24\% of all patients (lift 3.11), suggesting diabetes was in the background of their stay. Extending just past the top 10, patients with few medications overall, no insulin, and no medication change show the same pattern at rank 11 (lift 2.81), covering the largest group of patients among these rules (9.97\% support).
+\end{itemize}
+
+\subsection{Rules for Readmission Within 30 Days}
+
+Rules with readmission within 30 days on the ``Then'' side are much weaker. The strongest has a confidence of only 10.39\%, compared to the overall rate of 8.98\%, and every lift is between 1.11 and 1.16. The main pattern is 8 or more diagnoses, which appears in three of the four rules: with diabetes medication (lift 1.16), with A1C not tested (lift 1.13), and with race = Caucasian (lift 1.13), where race most likely appears only because about 77\% of patients are Caucasian. High lab tests on its own also has a slightly higher rate (lift 1.11). So no single combination strongly predicts readmission.
+
+\subsection{A Misleading Rule}
+
+The rule ``short stay + steady insulin + not readmitted $\rightarrow$ 0 prior inpatient visits'' has 92.70\% confidence, which looks very strong. But 88.29\% of all patients have no prior inpatient visits, so its lift is only 1.05. Its confidence is high because the ``Then'' side is already true for almost everyone, not because the ``If'' side makes a difference. Other high-confidence rules with completely different ``If'' sides lead to the same ``Then'' side with the same confidence, which shows these rules don't describe a real relationship.
+
+\subsection{How These Patterns Could Support Decisions}
+
+The strongest rules describe how patients are treated, not who will be readmitted, so a hospital could use them for planning, like expecting higher pharmacy and staffing needs for long, complex stays. The readmission rules are weaker, but patients with 8 or more diagnoses, many lab tests, or no A1C test could be flagged at discharge for a follow-up call or more careful aftercare planning. With lifts of only about 1.1 to 1.2, these should be one signal among others, not a prediction on their own.
+
+\section{Classification}
+
+\subsection{Setup}\label{sec:classification-setup}
+
+We split the cleaned data into 80\% training and 20\% test, stratified so both sets keep the same readmission rate of about 9\%. The class label is readmitted within 30 days (1) vs.\ not (0). We tuned each classifier with 5-fold cross-validation on the training data, using F1 on the readmitted class instead of accuracy, because predicting ``not readmitted'' for every patient would already be about 91\% accurate while catching no one. For the same reason, we kept each model from ignoring the readmitted class: the decision tree weights both classes equally, Naive Bayes uses equal class priors, and for k-NN, which has no weighting option, we randomly removed not-readmitted patients from each training fold until the classes were even.
+
+\begin{itemize}
+  \item \textbf{Decision tree:} at each node, it splits on the attribute that lowers the Gini impurity the most, until it reaches a leaf with the predicted class. Best settings: max depth 8, at least 100 patients per leaf.
+  \item \textbf{Naive Bayes:} the categorical version, using the binned numeric attributes. It counts how often each value appears within each class, multiplies those probabilities, and predicts the class with the higher score, with the Laplacian correction so no probability is 0. Best settings: equal priors, correction of 0.5.
+  \item \textbf{k-NN:} predicts the class most of the k closest patients have, using Euclidean distance on scaled attributes, with the scaler fit inside each training fold. Best settings: 201 neighbors, weighted equally.
+\end{itemize}
+
+\subsection{Results}
+
+As shown in the table below, all three models have similar F1 scores (0.20 to 0.21), and the main difference is the tradeoff between recall and false alarms. The decision tree and Naive Bayes caught the most readmitted patients (58\% and 56\% of 1,257) but also flagged the most patients by mistake (5,050 and 4,890). k-NN caught fewer (46\%) with fewer false alarms (3,956), so its accuracy is higher. For all three, precision is only about 13\%: most patients flagged as high risk weren't readmitted, though that's still better than the 9\% base rate.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Test set results for the three classifiers (readmitted within 30 days).}
+  \label{tab:classification-results}
+  \begin{tabular}{|l|c|c|c|c|}
+    \hline
+    \textbf{Model} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} \\
+    \hline
+    \rowcolor{tblGreenOdd}
+    \textbf{Decision Tree} & 0.602 & 0.127 & 0.585 & 0.209 \\
+    \hline
+    \rowcolor{tblGreenEven}
+    \textbf{Naive Bayes} & 0.611 & 0.126 & 0.561 & 0.206 \\
+    \hline
+    \rowcolor{tblGreenOdd}
+    \textbf{k-NN} & 0.669 & 0.128 & 0.463 & 0.201 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_confusion_matrices.png}
+  \caption{Confusion matrices for the three classifiers on the test set. Each box shows the number of patients and the percentage of their actual class.}
+  \label{fig:confusion-matrices}
+\end{figure}
+
+\subsection{Feature Importance (Q1)}
+
+The decision tree's feature importance shows how much each attribute helped it separate readmitted from not readmitted patients. Prior visits (outpatient, emergency, and inpatient) made up 21.2\% of the importance, almost all of it from prior inpatient visits, the second most important attribute. The current stays (days in hospital, lab tests, procedures, and medications) made up only 12.4\%. The most important attribute was discharge disposition, mainly whether a patient was discharged home, since where a patient goes after discharge reflects how much care they still need. Most of the importance (66.4\%) came from attributes outside both Q1 groups, mainly discharge disposition.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figures/fig4_feature_importance.png}
+  \caption{The 15 most important attributes in the decision tree.}
+  \label{fig:feature-importance}
+\end{figure}
+
+\subsection{Error Analysis and Recommendations}
+
+To see where the decision tree fails, we compared the test patients in each box of the confusion matrix. The 522 readmitted patients it missed look like the patients it correctly cleared: mostly discharged home (90.6\% vs.\ 91.9\%), with almost no prior inpatient visits, shorter stays, and younger ages. Its 5,050 false alarms look like the readmissions it caught: rarely discharged home (23.5\% vs.\ 22.9\%), older, with longer and more complex stays. The one clear difference is prior inpatient visits (0.32 for false alarms vs.\ 0.64 for caught readmissions). So the tree flags older patients with complex stays who weren't discharged home, but it can't tell which of them will come back, and it misses readmitted patients who look healthy on paper. Their readmissions likely depend on things the data doesn't capture, like whether they followed their care plan or had support at home.
+
+We would deploy the decision tree. All three models have similar F1 scores, but it has the highest recall (58\%), which matters most for a hospital, since missing a patient who will be readmitted costs more than an extra follow-up call. It's also the easiest to explain, since a care team can see which attributes led to each flag.
+
+\section{Clustering}\label{sec:clustering}
+
+\subsection{Setup}
+
+To answer Q3, we clustered patients on the 8 numeric attributes that describe their stay and visit history, leaving out readmission so groups could form on their own. Since most patients have no prior visits, we applied a log transform to the three visit counts so the few high values wouldn't dominate the distances, then standardized all 8 attributes.
+
+\begin{itemize}
+  \item \textbf{K-means:} picks k starting centers, assigns each patient to the closest one, and moves each center to the mean of its patients, repeating until the clusters stop changing.
+  \item \textbf{Hierarchical (agglomerative):} starts with every patient as their own cluster and keeps merging the two closest clusters. The linkage decides how the distance between two clusters is measured: complete uses the two farthest patients, average uses the average over all pairs, and Ward merges whichever two clusters keep the new cluster the least spread out.
+\end{itemize}
+
+\subsection{Clustering Tendency and Number of Clusters}
+
+The Hopkins statistic, which checks whether the data has real cluster structure, is 0.045 (around 0.5 means no structure, close to 0 means strong structure), so the data is worth clustering. Part of that comes from many patients having identical whole-number values, so it shows groups exist, not how well separated they are. We ran k-means for 2 to 8 clusters. The elbow chart has no clear bend, but the silhouette score peaks at k = 4 (about 0.235) and drops sharply at k = 5, so we used 4 clusters.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_elbow_silhouette.png}
+  \caption{Elbow method and silhouette score for k-means with 2 to 8 clusters. The silhouette score peaks at k = 4.}
+  \label{fig:elbow-silhouette}
+\end{figure}
+
+\subsection{Comparing Methods}
+
+We compared the methods on the same random sample of 10,000 patients, since hierarchical clustering takes too much memory for all of them. We used three intrinsic measures: the silhouette score (how much closer each patient is to its own cluster than to the nearest other cluster; higher is better), the Davies-Bouldin index (how similar each cluster is to its closest neighbor; lower is better), and the Calinski-Harabasz index (spread between clusters relative to spread within them; higher is better).
+
+\begin{table}[htbp]
+  \centering
+  \setlength{\tabcolsep}{4pt}
+  \caption{Clustering methods compared on the same random sample of 10,000 patients (k = 4).}
+  \label{tab:clustering-comparison}
+  \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{0.27\textwidth}|C|C|C|C|}
+    \hline
+    \textbf{Method} & \textbf{Largest Cluster} & \textbf{Silhouette} & \textbf{Davies-Bouldin} & \textbf{Calinski-Harabasz} \\
+    \hline
+    \rowcolor{tblYellowOdd}
+    \textbf{K-means} & 59.0\% & 0.237 & 1.484 & 1,738 \\
+    \hline
+    \rowcolor{tblYellowEven}
+    \textbf{Hierarchical (Ward)} & 55.4\% & 0.128 & 1.807 & 1,318 \\
+    \hline
+    \rowcolor{tblYellowOdd}
+    \textbf{Hierarchical (Complete)} & 93.8\% & 0.290 & 1.195 & 544 \\
+    \hline
+    \rowcolor{tblYellowEven}
+    \textbf{Hierarchical (Average)} & 99.9\% & 0.579 & 0.547 & 45 \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Average linkage scores best, but it put 99.9\% of patients into one cluster and isolated a few extreme patients in the others, so its scores reflect those outliers, not meaningful groups. Complete linkage has the same problem to a lesser degree (93.8\% in one cluster). K-means beats Ward on all three intrinsic measures and produces similarly balanced clusters (59.0\% vs.\ 55.4\% in the largest cluster). It's also the most stable, since it was run 10 times with different starting centers on all patients, and the log transform kept outliers from pulling its centers too far. The Ward dendrogram shows a few large groups that merge only at large distances, consistent with k = 4. So we used k-means to profile the clusters.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_dendrogram.png}
+  \caption{Ward linkage dendrogram for a random sample of 2,000 patients. The dashed line cuts the tree into 4 clusters.}
+  \label{fig:dendrogram}
+\end{figure}
+
+\subsection{Cluster Profiles (Q3)}
+
+The four clusters have clearly different readmission rates, from 7.3\% to 15.4%. The two clusters with prior visits have the highest rates, especially the cluster with prior inpatient visits, which is readmitted at about 1.7 times the overall rate of 8.98\%. The cluster with the most intensive current stays is only slightly above average. This matches the decision tree: a patient's history of past hospital visits relates to readmission more than how intensive their current stay is.
+
+A PCA projection of the clusters captures 41.8\% of the spread in two dimensions. The horizontal axis mostly reflects stay intensity, separating cluster 2 on the left from cluster 1 on the right, and the vertical axis mostly reflects prior visits, with clusters 3 and 4 above the others. Clusters 3 and 4 overlap in this view, and cluster 3 is the most spread out, since it includes patients with anywhere from one to many emergency visits.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figures/fig7_pca_clusters.png}
+  \caption{K-means clusters on the first two principal components, for a random sample of 5,000 patients.}
+  \label{fig:pca-clusters}
+\end{figure}
+
+To compare the clusters with the class label, we calculated the adjusted Rand index (0.0495), homogeneity (0.0155), and completeness (0.0129). All three are close to 0, so the clusters don't line up with the readmitted classes. That's expected, since we clustered without the class label and readmission is a minority outcome in every cluster. The clusters are still useful, because their readmission rates differ, even though no cluster is made up mostly of readmitted patients.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \caption{Average attribute values and readmission rate for each k-means cluster.}
+  \label{tab:cluster-profiles}
+  \begin{tabularx}{\textwidth}{|L{0.26\textwidth}|C|C|C|C|}
+    \hline
+    \textbf{Attribute} & \textbf{Cluster 1: Intensive Stays} & \textbf{Cluster 2: Short, Simple Stays} & \textbf{Cluster 3: Prior Emergency Visits} & \textbf{Cluster 4: Prior Inpatient Visits} \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{Patients} & 25.4\% & 58.2\% & 6.7\% & 9.7\% \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{Days in Hospital} & 7.2 & 2.9 & 4.0 & 4.6 \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{Lab Procedures} & 55.6 & 36.8 & 42.9 & 46.3 \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{Procedures} & 2.6 & 1.0 & 1.1 & 1.2 \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{Medications} & 23.7 & 12.2 & 15.4 & 15.8 \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{Number of Diagnoses} & 8.2 & 6.7 & 7.7 & 7.6 \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{Prior Outpatient Visits} & 0.2 & 0.2 & 0.7 & 0.4 \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{Prior Emergency Visits} & 0.0 & 0.0 & 1.5 & 0.0 \\
+    \hline
+    \rowcolor{tblBlueOdd}
+    \textbf{Prior Inpatient Visits} & 0.0 & 0.0 & 0.3 & 1.5 \\
+    \hline
+    \rowcolor{tblBlueEven}
+    \textbf{Readmitted within 30 days} & 9.8\% & 7.3\% & 11.2\% & 15.4\% \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/fig8_cluster_readmission_rates.png}
+  \caption{Readmission rate within 30 days for each k-means cluster. The dashed line is the overall rate of 8.98\%.}
+  \label{fig:cluster-rates}
+\end{figure}
+
+\section{Integrated Insights}
+
+The three tasks point to the same two attributes. Prior inpatient visits had the strongest numeric correlation with readmission (0.23), the highest gain ratio, the second highest decision tree importance, and defines the cluster with the highest readmission rate (15.4\%). Discharge disposition had the strongest Cram\'er's V (0.13), the highest information gain, and was the most important attribute in the decision tree. The cluster profiles line up with the decision tree, since the clusters with prior visits have the highest readmission rates. The association rules point the same way: the strongest rules describe the current stay, not readmission, and the readmission rules are weak, centering on 8 or more diagnoses, which also mattered in the decision tree. Across all three tasks, no single attribute or combination strongly predicts readmission within 30 days: the classifiers reached F1 scores of only about 0.20, the readmission rules have low lift, and the clusters don't line up with the readmitted classes.
+
+\subsection{Research Questions Revisited}
+
+\begin{itemize}
+  \item \textbf{Q1:} Yes, a patient's history of past hospital visits is a better predictor than how intensive their current stay was. Prior visits made up 21.2\% of the decision tree's importance vs.\ 12.4\% for the current stay, and the cluster defined by prior inpatient visits had a readmission rate of 15.4\%, compared to 9.8\% for the cluster with the most intensive stays.
+  \item \textbf{Q2:} Patients aged 70 to 90 have the highest rates (about 10\% to 11\%), and every age group under 60 is below the 8.98\% average. Patients admitted for an injury (about 11\%) or a circulatory problem (about 10\%) have the highest rates by primary diagnosis, and respiratory the lowest (about 7\%). These differences are modest: age and primary diagnosis group both had low information gain.
+  \item \textbf{Q3:} Yes. K-means found four groups with readmission rates from 7.3\% (short, simple stays) to 15.4\% (prior inpatient visits), so the highest-risk group is readmitted about twice as often as the lowest. The groups overlap (silhouette 0.237), so they're better seen as patient profiles than as sharply separate types.
+  \item \textbf{Q4:} Slightly. Patients whose A1C wasn't tested had a readmission rate of about 9\%, compared to about 8\% to 9\% for patients who were tested, and the result itself made little difference. A1C had one of the lowest information gains, and the one readmission rule involving it had a lift of only 1.13, so it isn't a strong signal on its own.
+\end{itemize}
+
+\section{Limitations and Future Work}\label{sec:limitations}
+
+\subsection{Limitations}
+
+Several limitations in the data and our modeling choices shape how these results should be interpreted. First, these data are not up to date: the records cover inpatient stays from 1999 to 2008 (Clore et al., 2014; Strack et al., 2014), making them 18 to 27 years old as of 2026. Since 2008, inpatient diabetes care and hospital discharge incentives have changed substantially, most notably with clinical guidelines moving away from sliding-scale insulin alone toward structured basal-bolus insulin protocols, expanded inpatient continuous glucose monitoring, and selective use of newer therapies such as SGLT2 inhibitors for heart failure once clinically stable (American Diabetes Association Professional Practice Committee for Diabetes, 2026), alongside federal value-based programs such as the Hospital Readmissions Reduction Program (HRRP) that tie Medicare payments to 30-day readmissions and discharge coordination (Centers for Medicare \& Medicaid Services, n.d.). As a result, both the 8.98\% cleaned baseline readmission rate and the relative strength of individual predictors may differ in contemporary hospital populations. Second, important clinical and post-discharge information is missing from the records. Across the raw encounters, weight was missing for about 97\% of stays (96.86\%), medical specialty for 49\% (49.08\%), and payer code for 40\% (39.56\%), while A1C and max glucose tests were not performed in 83\% and 95\% of stays (with A1C still untested in 81.65\% of cleaned patients). Even more critically, the dataset ends at hospital discharge and contains no information on post-discharge medication adherence, outpatient follow-up attendance, or home support, all of which are recognized drivers of preventable 30-day diabetes readmissions (Rubin \& Shah, 2021) and likely explain many of the 522 ``healthy-on-paper'' readmissions (90.6\% discharged home) that our decision tree missed in the test set.
+
+The structure of the cohort introduces additional constraints. Because the Health Facts database only captures encounters within the 130 participating hospitals (Strack et al., 2014), a patient readmitted within 30 days to an outside hospital appears in our dataset as not readmitted, introducing label noise. In addition, keeping only each patient's first eligible stay (69,979 unique patients) prevented train-test data leakage and stopped frequent returners from skewing the analysis, but it also means our findings describe first recorded encounters rather than the trajectories of chronic multi-stay patients. That effect is visible in the 20--30 age group, whose 30-day readmission rate dropped from roughly 14\% in the raw encounters to about 7\% after removing repeat stays.
+
+Finally, the models carry practical and ethical limitations. Across all three classifiers, precision on the <30 class plateaued near 13\%, meaning roughly seven out of eight flagged patients were not readmitted within 30 days; without tuning thresholds to a hospital's follow-up capacity, such flags could create unnecessary workload for care teams. After filling the 2\% missing race values with the mode, about 77\% of cleaned patient records are Caucasian, leaving other racial and ethnic groups underrepresented and potentially making model predictions less reliable for them. As clinical machine learning literature warns, models trained on imbalanced or incomplete electronic health records risk perpetuating disparities if applied without subgroup fairness audits (Rajkomar et al., 2018). Because the decision tree relies heavily on age and discharge destination, a model like this should only be used to offer patients extra supportive care, such as discharge planning or follow-up calls, and never to limit or deny treatment. More broadly, all findings from association rules, decision tree splits, and clustering reflect statistical associations rather than causal relationships.
+
+\subsection{Future Work}
+
+Building directly on these findings, four concrete next steps could strengthen both predictive performance and clinical utility. First, future analyses should incorporate discharge disposition and the nine primary diagnosis groups into clustering and frequent pattern mining. Discharge disposition was the strongest single predictor in both exploratory analysis and classification, yet neither Task 2 nor Task 4 included it. Second, combining multiple weak signals through ensemble models, such as random forests or gradient boosting, alongside probability threshold tuning could improve the tradeoff between catching readmitted patients and limiting false alarms to match real hospital staffing capacity.
+
+Third, linking inpatient EHR records with post-discharge data, such as outpatient follow-up attendance, pharmacy fill rates for medication adherence, and indicators of home support, as emphasized by Rubin and Shah (2021), would directly address the blind spot behind the missed readmissions in our error analysis. Finally, testing these pipelines on more recent, multi-hospital cohorts with greater demographic diversity and formal subgroup fairness evaluations (Rajkomar et al., 2018) would verify whether the patterns and patient risk profiles found here still hold in contemporary diabetes care.
+
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\begingroup
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6\baselineskip}
+
+American Diabetes Association Professional Practice Committee for Diabetes. (2026). 16. Diabetes care in the hospital: Standards of care in diabetes---2026. \emph{Diabetes Care, 49}(Suppl.\ 1), S339--S355. \url{https://doi.org/10.2337/dc26-S016}
+
+Centers for Medicare \& Medicaid Services. (n.d.). \emph{Hospital Readmissions Reduction Program (HRRP)}. U.S. Department of Health and Human Services. \url{https://www.cms.gov/medicare/payment/prospective-payment-systems/acute-inpatient-pps/hospital-readmissions-reduction-program-hrrp}
+
+Clore, J., Cios, K., DeShazo, J., \& Strack, B. (2014). \emph{Diabetes 130-US Hospitals for Years 1999-2008} [Dataset]. UCI Machine Learning Repository. \url{https://doi.org/10.24432/C5230J}
+
+National Quality Forum. (n.d.). \emph{Hospital-Wide All-Cause Unplanned Readmission Measure (HWR), NQF \#1789}. Centers for Medicare \& Medicaid Services. \url{https://www.qualityforum.org/Projects/a-b/All_Cause_Admissions_and_Readmissions/1789_Measure_Worksheet.aspx}
+
+Ostling, S., Wyckoff, J., Ciarkowski, S. L., Pai, C.-W., Choe, H. M., Bahl, V., \& Gianchandani, R. (2017). The relationship between diabetes mellitus and 30-day readmission rates. \emph{Clinical Diabetes and Endocrinology, 3}(1), 3. \url{https://doi.org/10.1186/s40842-016-0040-x}
+
+Rajkomar, A., Hardt, M., Howell, M. D., Corrado, G., \& Chin, M. H. (2018). Ensuring fairness in machine learning to advance health equity. \emph{Annals of Internal Medicine, 169}(12), 866--872. \url{https://doi.org/10.7326/M18-1990}
+
+Rubin, D. J., \& Shah, A. A. (2021). Predicting and preventing acute care re-utilization by patients with diabetes. \emph{Current Diabetes Reports, 21}(9), 34. \url{https://doi.org/10.1007/s11892-021-01402-7}
+
+Strack, B., DeShazo, J. P., Gennings, C., Olmo, J. L., Ventura, S., Cios, K. J., \& Clore, J. N. (2014). Impact of HbA1c measurement on hospital readmission rates: Analysis of 70,000 clinical database patient records. \emph{BioMed Research International, 2014}, 781670. \url{https://doi.org/10.1155/2014/781670}
+
+\endgroup
+
+\appendix
+\counterwithin{table}{section}
+
+\section{AI Usage Log}
+
+\subsection{Workflow, Learning Support, Privacy, and Paper Review}
+
+Throughout this project, both team members used AI tools within human-in-the-loop workflows. Roger Shagawat used Antigravity agentic coding tools (Gemini) in a structured Plan $\rightarrow$ Review $\rightarrow$ Approve $\rightarrow$ Execute $\rightarrow$ Verify workflow (initially logged in ai-usage-log.md and extended across final verification). Roxanne Caicedo used Claude (Anthropic) in a directed chat workflow, guiding every analytical step of Version 2 (data\_\hspace{0pt}mining.ipynb, branch project\_\hspace{0pt}V2) from course instructions, class notes, and review of the Version 1 notebook while executing all cells herself and verifying every chart, count, and metric against notebook outputs. AI was also used to refresh understanding of class data mining concepts and expand learning---including support/confidence/lift interpretations, Gini impurity, Laplacian Categorical Naive Bayes, information gain and gain ratio, validation strategies, and clustering evaluation indices.
+
+Across report preparation, Roxanne authored and restructured core sections (Sections 1--6) sentence by sentence using AI only for early section drafts and source discovery, after which Roger used AI assistance to proofread the full manuscript, ensure strong structure and readability, tighten concise phrasing, and cross-check empirical numbers and references against verified primary sources. All analyses relied strictly on the public, de-identified UCI Machine Learning Repository Diabetes 130-US Hospitals dataset (ID 296); zero confidential or personally identifying information was shared with any AI tool, and all interpretations remain the team's own work.
+
+\subsection{Logged AI Usage Entries}
+
+Table~\ref{tab:ai-entries} summarizes 17 meaningful AI usage entries across both teammates---Roger's 10 entries (Antigravity / Gemini) spanning Version 1 foundation, reproducibility checks, Section~\ref{sec:limitations}, and proofreading, and Roxanne's 7 entries (Claude / Anthropic) covering Version 2 modeling Tasks 1--4 and core paper drafting---with all counts reconciled to the final executed data\_\hspace{0pt}mining.ipynb pipeline.
+
+\begin{longtable}{|L{0.16\textwidth}|L{0.12\textwidth}|L{0.29\textwidth}|L{0.29\textwidth}|}
+  \caption{Logged AI usage entries across both team members.}
+  \label{tab:ai-entries} \\
+  \hline
+  \textbf{Entry \& Scope} & \textbf{Member \& Tool} & \textbf{Purpose \& Prompt Summary} & \textbf{Human Verification \& Modification} \\
+  \hline
+  \endfirsthead
+  \caption[]{Logged AI usage entries across both team members (continued).} \\
+  \hline
+  \textbf{Entry \& Scope} & \textbf{Member \& Tool} & \textbf{Purpose \& Prompt Summary} & \textbf{Human Verification \& Modification} \\
+  \hline
+  \endhead
+  \multicolumn{4}{|r|}{\emph{Continued on next page}} \\
+  \hline
+  \endfoot
+  \endlastfoot
+  \rowcolor{tblGrayOdd}
+  \textbf{1. Dataset Audit, EDA \& Cleaning} & Roger / Antigravity (Gemini) & Describe UCI ID 296 (101,766 stays, 71,518 patients, 50 columns), plot distributions/correlations, and design justified cleaning. & Executed locally; aligned cleaning with research questions (69,979 unique patients, 8.98\% <30 rate) and changed integer stay-length KDE plots to discrete bars. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{2. Environment Docs \& Notebook Hygiene} & Roger / Antigravity (Gemini) & Draft README.md, requirements.txt, and clean local Jupyter prerequisites for reproducible execution. & Directed removal of Databricks-specific references, deleted in-notebook pip install commands, and excluded the course assignment PDF from repo docs. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{3. ICD-9 Grouping \& Feature Prep} & Roger / Antigravity (Gemini) & Map 700+ ICD-9 codes (diag\_\hspace{0pt}1-diag\_\hspace{0pt}3) into 9 Strack et al.\ categories, encode attributes (93 features), and set up RobustScaler + binning. & Reviewed feature outputs locally; rejected mode imputation on diag\_\hspace{0pt}2/diag\_\hspace{0pt}3, kept missing labs explicit as `Not tested,' and verified scaling bounds. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{4. Rubric Audit \& Project Checklist} & Roger / Antigravity (Gemini) & Audit assignment rubric requirements across Tasks 1-5 and create a structured tracking checklist. & Reviewed rubric mapping line by line and standardized checkbox tracking in checklist.md. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{5. Frequent Pattern Mining (Apriori)} & Roger / Antigravity (Gemini) & Build patient transaction matrix (69,979 $\times$ 87 items, 18.1 avg/patient) and run Apriori across 30\% to 3\% support. & Pruned >90\%-support ubiquitous items and verified itemset growth (231 to 28,618 sets; 123 sets including readmitted <30 at 3\% support). \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{6. Association Rules \& Literature Check} & Roger / Antigravity (Gemini) & Mine rules at 10\%, 60\%, and 80\% confidence (278,764 to 21,710 rules), evaluate lift vs.\ confidence, and check clinical studies. & Verified top lift rules (up to 3.32 among filtered top rules; 3.96 unfiltered; 1.11-1.16 for <30), removed console truncation, and checked real clinical DOIs. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{7. Classification \& Validation Exploration} & Roger / Antigravity (Gemini) & Refresh CV validation concepts and benchmark imbalance-aware tuning across Decision Tree, Categorical Naive Bayes, and k-NN. & Verified stratified 80/20 split (55,983 / 13,996) and 5-fold CV tuning yielding comparable test F1 (0.209 DT, 0.206 NB, 0.201 k-NN). \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{8. Notebook V2 Polish \& Full Execution} & Roger / Antigravity (Gemini) & Proofread integrated V2 data\_\hspace{0pt}mining.ipynb notebook, clarify code comments, and run top-to-bottom reproducibility check. & Fixed 4 typos, updated Matplotlib 3.8 boxplot(vert=False) compatibility, and verified clean execution across all 17 code cells (0 errors). \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{9. Paper Proofreading, Structure \& Layout} & Roger / Antigravity (Gemini) & Proofread Predicting Hospital Readmission for Patients with Diabetes.docx, standardize headings, and improve readability. & Reviewed grammar/typo edits, converted floating tables/figures to clean inline layout with 1 in margins, and verified clean PDF pagination. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{10. Section 7 \& Source Verification} & Roger / Antigravity (Gemini) & Draft Limitations and Future Work (Section 7) in prose with 2026 currency context and verify citations in References. & Verified internal counts against data\_\hspace{0pt}mining.ipynb and checked external ADA (2026), CMS HRRP, and Rajkomar et al.\ (2018) DOIs/URLs. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{11. V2 Attribute Types \& EDA (Task 1)} & Roxanne / Claude (Anthropic) & Draft code for tables and EDA charts distinguishing ordinal/binary/nominal schema, skewness, IQR, Cram\'er's V, and readmitted correlations. & Kept key V1 EDA checks (dropped kurtosis, KDE, mutual info), excluded all-zero-quartile visit counts from box plots, and verified every chart/table. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{12. V2 Research Questions \& Cleaning} & Roxanne / Claude (Anthropic) & Draft V2 cleaning pipeline and cleaning summary table after comparing death/hospice exclusion vs.\ first eligible stay ordering. & Reworded Q2, added Q3/Q4 (clusters \& A1C testing), relabeled medication change once in cleaning, and verified all counts against EDA. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{13. V2 Feature Prep \& Information Gain} & Roxanne / Claude (Anthropic) & Draft one-hot/ordinal encoding, RobustScaler, 3-bin discretization, and class-note information gain / gain ratio code. & Kept A1C/max glucose one-hot (`Not tested' not ordinal), retained medication counts, and checked encoded columns and gain rankings. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{14. V2 Pattern Mining \& Rules (Task 2)} & Roxanne / Claude (Anthropic) & Draft V2 Apriori, rule generation (60\% min confidence threshold), and initial plain-English rule interpretations. & Pruned >90\%-support items and near-duplicate rules (<5-point gain), verified every metric against tables, and compared with V1 rules. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{15. V2 Classification (Task 3)} & Roxanne / Claude (Anthropic) & Draft train/test split, 5-fold CV tuning, classifier evaluation, Decision Tree feature importance, and error analysis code. & Supplied class notes (Laplacian Categorical NB, Gini impurity splits), rewrote explanations in own words, and verified test/confusion outputs. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{16. V2 Clustering (Task 4)} & Roxanne / Claude (Anthropic) & Draft K-means and hierarchical clustering, intrinsic/extrinsic evaluation metrics, and cluster profile/PCA charts around Q3. & Reviewed cluster profiles against PCA projection and method comparison table, and selected final clustering figures for the paper. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{17. Core Report Drafting (Sections 1--6)} & Roxanne / Claude (Anthropic) & Draft early versions of selected sections and identify candidate quality-measure and clinical literature sources. & Wrote/restructured Sections 1--6, edited sentence by sentence (standardizing `lab tests' vs.\ `lab procedures'), and verified every number. \\
+  \hline
+\end{longtable}
+
+\subsection{Documented Cases Where AI Output Was Checked, Corrected, or Rejected}
+
+Table~\ref{tab:ai-cases} documents nine concrete instances across both teammates where AI-generated code, visualizations, prose, formatting, or references were audited, corrected, or rejected.
+
+\begin{longtable}{|L{0.16\textwidth}|L{0.12\textwidth}|L{0.29\textwidth}|L{0.29\textwidth}|}
+  \caption{Documented cases where AI output was checked, corrected, or rejected.}
+  \label{tab:ai-cases} \\
+  \hline
+  \textbf{Case} & \textbf{Member \& Tool} & \textbf{Initial AI Output / Issue Found} & \textbf{Team Verification \& Corrective Action} \\
+  \hline
+  \endfirsthead
+  \caption[]{Documented cases where AI output was checked, corrected, or rejected (continued).} \\
+  \hline
+  \textbf{Case} & \textbf{Member \& Tool} & \textbf{Initial AI Output / Issue Found} & \textbf{Team Verification \& Corrective Action} \\
+  \hline
+  \endhead
+  \multicolumn{4}{|r|}{\emph{Continued on next page}} \\
+  \hline
+  \endfoot
+  \endlastfoot
+  \rowcolor{tblGrayOdd}
+  \textbf{1. Discrete Integer KDE Artifact} & Roger / Antigravity & Plotted integer time\_\hspace{0pt}in\_\hspace{0pt}hospital (1-14 days) with a continuous KDE curve, producing artificial waves peaking at each integer. & Inspected rendered notebook chart locally and switched the plot to discrete integer bars (discrete=True, kde=False). \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{2. Mode-Imputed Diagnoses \& Weight} & Roger / Antigravity & Early cleaning used most-frequent imputation on diag\_\hspace{0pt}2/diag\_\hspace{0pt}3, filling 1,423 missing diag\_3 rows with `250' and keeping sparse weight (96.86\% missing). & Audited post-cleaning class frequencies, replaced diagnosis mode-fill with explicit missing/unrecorded labels (`None recorded' in V2), and dropped weight. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{3. Truncated Rule Output \& Citations} & Roger / Antigravity & Pandas truncated long rule antecedents with `...' in table output, and early literature notes lacked full DOI/PMID identifiers. & Reconfigured display options (max\_\hspace{0pt}colwidth=None), re-ran the cell to verify exact antecedents, and required full verified DOIs. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{4. Databricks \& PDF Repo Scope} & Roger / Antigravity & Initial documentation draft referenced Databricks paths, included an in-notebook pip install cell, and listed the rubric PDF in README.md. & Rejected cloud-specific instructions, deleted the install cell for clean local Jupyter execution, and kept README focused on reproducible project files. \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{5. Paper Layout \& Wrapping Audit} & Roger / Antigravity & Early Word formatting left floating tables/figures wrapping awkwardly around margins, 110+ blank spacer paragraphs, and uneven APA indents. & Audited rendered PDF pages visually; stripped blank spacers, converted tables/figures inline with 0.75 in margins, and applied 0.5 in hanging indents. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{6. Section 7 Currency \& Notebook Fix} & Roger / Antigravity & Initial limitations notes lacked 2026 currency context and full citations, and Matplotlib 3.8 raised orientation keyword compatibility issues on re-run. & Added explicit 1999-2008 age framing (18-27 years old in 2026), verified ADA 2026/CMS HRRP/Rajkomar 2018 citations, and patched Matplotlib boxplot(vert=False). \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{7. EDA Prose Before Inspecting Plots} & Roxanne / Claude & Drafted box-plot and histogram commentary from summary statistics alone, misstating which attribute had low-end outliers and the shape of number\_\hspace{0pt}diagnoses. & Checked prose directly against rendered box plots and histograms, identifying both errors and correcting the shape/outlier descriptions. \\
+  \hline
+  \rowcolor{tblGrayEven}
+  \textbf{8. Quality-Measure Citation Mismatch} & Roxanne / Claude & Suggested CMS Hospital Readmissions Reduction Program (HRRP) as the primary quality-measure citation for diabetes readmissions in Section~\ref{sec:intro}. & Caught that HRRP covers 6 specific conditions excluding diabetes; rejected it for Section~\ref{sec:intro} and cited Hospital-Wide All-Cause Readmission (\#1789) + Ostling et al.\ (2017). \\
+  \hline
+  \rowcolor{tblGrayOdd}
+  \textbf{9. Rounded A1C Rates Hiding Q4} & Roxanne / Claude & Rounded both untested and tested A1C readmission rates to `about 9\%', making the comparison for Q4 look identical and uninformative. & Re-ran exact cleaned cohort percentages (9.11\% not tested vs.\ 8.16\% to 8.62\% tested) and reported the exact figures in Section~\ref{sec:readmission-by-attr}. \\
+  \hline
+\end{longtable}
+
+\section{Individual Contribution Statement}
+
+\textbf{Roger Shagawat:} Roger authored the initial Version 1 codebase in Programming Project.ipynb, establishing the project's problem formulation and research questions and completing initial Task 1 (dataset schema audit, exploratory data analysis with statistical correlation and Cram\'er's V tests, visualizations, data cleaning pipeline, and feature preparation) and initial Task 2 (transaction basket encoding, Apriori frequent itemset mining across multiple support thresholds, and association rule evaluation). He also authored the repository documentation (README.md, requirements.txt, checklist.md, and the baseline ai-usage-log.md). For the final project submission, Roger proofread both the integrated notebook and the complete research paper, made targeted additions and corrections (typographical fixes, Section~\ref{sec:limitations} expansion with 2026 currency context and verified sources, layout/formatting standardization, and this appendix), and created the team presentation slide deck.
+
+\textbf{Roxanne Caicedo:} Roxanne developed Version 2 of the project in data\_\hspace{0pt}mining.ipynb, consolidating and streamlining the end-to-end knowledge-discovery pipeline for reproducible execution. She implemented and analyzed Tasks 3, 4, and 5, including stratified classification modeling and 5-fold cross-validation tuning across Decision Tree, Categorical Naive Bayes, and k-NN; Decision Tree feature importance and confusion-matrix error analysis; cluster analysis comparing K-means and Ward, Complete, and Average hierarchical linkages alongside the Hopkins statistic, PCA projection, and extrinsic validation; and cross-task synthesis. Roxanne also wrote the core research paper draft covering Sections 1 through 6 (Introduction and Objectives, Dataset Description and Preparation, Frequent Pattern and Association Rule Mining, Classification, Clustering, and Integrated Insights / Research Questions Revisited).
+
+\end{document}
